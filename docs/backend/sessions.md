@@ -6,7 +6,7 @@ Tasks and criteria are in [deliverables.md](deliverables.md). Issue numbers (S1,
 
 ## How to run them
 
-- Use a fresh session for each one, on its own branch, and merge before starting the next.
+- Use a fresh session for each one. All of them share the `backend` branch: commit and push there, and finish one session before starting the next.
 - If a session gets too long, stop at a passing test run, commit, and continue in a new one with: "Continue session N; check the unticked boxes."
 - Add this to every prompt:
 
