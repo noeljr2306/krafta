@@ -1,0 +1,123 @@
+# API contract (v1)
+
+Base path `/v1`. This is the design. Once B1 ships, the generated OpenAPI document is the source of truth for exact fields.
+
+## Conventions
+
+- JSON with camelCase fields, UTC ISO 8601 dates, and amounts in whole naira.
+- Lists take `?limit=` (default 20, maximum 100) and `?cursor=`, and return `{ "items": [], "nextCursor": null }`.
+- Access levels: **Public**, **User** (any signed-in user), **Customer**, **Pro**, **Admin**.
+- Someone else's booking returns 404, so IDs cannot be probed.
+
+### Errors
+
+```json
+{ "error": { "code": "INVALID_TRANSITION", "message": "Booking is not pending", "details": {}, "requestId": "..." } }
+```
+
+| HTTP | Codes |
+|---|---|
+| 400 | `VALIDATION_FAILED` |
+| 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `SESSION_REVOKED` |
+| 403 | `FORBIDDEN`, `ACCOUNT_DEACTIVATED` |
+| 404 | `NOT_FOUND` |
+| 409 | `EMAIL_TAKEN`, `INVALID_TRANSITION`, `ALREADY_REVIEWED`, `TECHNICIAN_UNAVAILABLE`, `PROFILE_INCOMPLETE`, `FUNDS_HELD` |
+| 429 | `RATE_LIMITED` |
+| 502 | `PAYMENT_PROVIDER_ERROR` |
+
+## Auth
+
+| Method and path | Access | Notes |
+|---|---|---|
+| `POST /auth/signup` | Public | `{ email, password, name, role }`. Role is `CUSTOMER` or `PROFESSIONAL` only. A professional also gets a `DRAFT` profile. Returns tokens and user |
+| `POST /auth/login` | Public | `{ email, password }` returns `{ accessToken, refreshToken, expiresIn, user }` |
+| `POST /auth/refresh` | Public | `{ refreshToken }` returns a new pair |
+| `POST /auth/logout` | User | Revokes the current session |
+| `GET /auth/me` | User | `{ id, name, email, role, image, phone }` |
+| `PATCH /users/me` | User | `{ name?, phone? }` |
+
+Minimum password length is 8 for new accounts. Existing 6-character passwords still work.
+
+## Technicians
+
+| Method and path | Access | Notes |
+|---|---|---|
+| `GET /technicians` | Public | Approved only. Filters: `q`, `category`, `city`, `area`, `minRating`. Sort: `rating` or `newest` |
+| `GET /technicians/:id` | Public | Approved only |
+| `GET /technicians/:id/reviews` | Public | Reviewer's first name only |
+| `GET /technicians/me` | Pro | Includes status, rejection reason and missing fields |
+| `PATCH /technicians/me` | Pro | `{ title?, bio?, skills?, categories?, city?, area?, baseRate?, hourlyRate? }` |
+| `POST /technicians/me/id-document` | Pro | Multipart upload: JPEG, PNG or PDF, up to 5 MB |
+| `POST /technicians/me/submit` | Pro | `DRAFT` or `REJECTED` to `PENDING`. Needs a complete profile and ID |
+| `GET /technicians/me/stats` | Pro | `{ totalEarnings, completedJobs, averageRating, reviewCount }` |
+
+Public shape:
+
+```json
+{ "id": "", "name": "", "image": null, "title": "", "bio": "", "skills": [], "categories": [], "city": "", "area": "",
+  "baseRate": 0, "hourlyRate": 0, "averageRating": 0, "reviewCount": 0, "isVerified": true }
+```
+
+## Bookings
+
+Transition rules are in [data-model.md](data-model.md). Every action returns the updated booking.
+
+| Method and path | Access | Notes |
+|---|---|---|
+| `POST /bookings` | Customer | `{ technicianId, description, address, scheduledFor? }` |
+| `GET /bookings` | Customer, Pro | Own bookings. `?status=PENDING,ACCEPTED` |
+| `GET /bookings/:id` | Customer, Pro, Admin | Participants and admins |
+| `POST /bookings/:id/accept` | Pro | `{ priceQuoted, scheduledFor }`. The date may be omitted if the customer set a future one |
+| `POST /bookings/:id/reject` | Pro | |
+| `POST /bookings/:id/cancel` | Customer | `{ reason? }` |
+| `POST /bookings/:id/pay` | Customer | `{ method: "ESCROW" \| "CASH" }` |
+| `POST /bookings/:id/work-done` | Pro | Starts the 48h release countdown |
+| `POST /bookings/:id/release` | Customer | |
+| `POST /bookings/:id/confirm-cash` | Customer, Pro | Records the caller's side |
+| `POST /bookings/:id/dispute` | Customer | `{ reason }` |
+| `POST /bookings/:id/review` | Customer | `{ rating, comment }`. Whole number from 1 to 5 |
+
+A booking includes `allowedActions` for the caller, for example `["pay", "cancel"]`. Clients show buttons from this list and do not repeat the rules.
+
+## Admin
+
+| Method and path | Access | Notes |
+|---|---|---|
+| `GET /admin/stats` | Admin | Users, technicians, bookings, open disputes |
+| `GET /admin/technicians` | Admin | `?status=PENDING` |
+| `GET /admin/technicians/:id/id-document` | Admin | Signed URL valid for 5 minutes. Recorded in the audit log |
+| `POST /admin/technicians/:id/approve` | Admin | |
+| `POST /admin/technicians/:id/reject` | Admin | `{ reason }` |
+| `GET /admin/bookings` | Admin | `?status=`, `?overdue=true`, `?priced=true` |
+| `POST /admin/bookings/:id/resolve` | Admin | `{ resolution: "RELEASE" \| "REFUND", note }` |
+| `GET /admin/users` | Admin | `?q=`, `?role=` |
+| `POST /admin/users/:id/deactivate` | Admin | Not yourself. Refused with `FUNDS_HELD` while the user has money in escrow |
+| `POST /admin/users/:id/reactivate` | Admin | |
+
+## Health
+
+`GET /health` (Public) checks the database.
+
+## Mapping from the current app
+
+| Today | Replaced by |
+|---|---|
+| `signup` | `POST /auth/signup`, then `POST /technicians/me/id-document` |
+| next-auth sign-in, session, sign-out | `/auth/login`, `/auth/me`, `/auth/logout` |
+| `createProfessionalProfile` | `PATCH /technicians/me`, `POST /technicians/me/submit` |
+| `createBooking` | `POST /bookings` |
+| `acceptBooking`, `rejectBooking` | `/bookings/:id/accept`, `/bookings/:id/reject` |
+| `payWithEscrow`, `payWithCash`, `payBooking` | `/bookings/:id/pay` |
+| `confirmCashReceived`, `confirmCashPaid` | `/bookings/:id/confirm-cash` |
+| `releaseFunds` | `/bookings/:id/release` |
+| `completeBooking` (professional's button) | `/bookings/:id/work-done` |
+| `raiseDispute` | `/bookings/:id/dispute` |
+| `submitReview` | `/bookings/:id/review` |
+| `verifyTechnician` | `/admin/technicians/:id/approve`, `/admin/technicians/:id/reject` |
+| `resolveDispute` | `/admin/bookings/:id/resolve` |
+| `deleteUser` | `/admin/users/:id/deactivate` |
+| Customer dashboard queries | `GET /bookings` |
+| Technician list and profile queries, `GET /api/technicians` | `GET /technicians`, `GET /technicians/:id`, `GET /technicians/:id/reviews` |
+| Professional dashboard queries | `GET /technicians/me`, `GET /technicians/me/stats`, `GET /bookings` |
+| Admin dashboard queries | `/admin/stats`, `/admin/technicians`, `/admin/bookings`, `/admin/users` |
+| `GET /api/cron/keep-alive` | Not needed: the auto-release job queries the database regularly |
