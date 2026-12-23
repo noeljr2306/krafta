@@ -13,6 +13,13 @@ Run from `apps/api`, on the `backend` branch, after `npm install`.
 
 **0. Stop other deployments.** Pause automatic deployments for the web project, or make sure nothing is pushed until step 6.
 
+Then prepare the hosting settings, because the web app moved to `apps/web`. Until this is done, the deployment in step 6 fails, and the old release no longer works by then. In the Vercel project:
+
+- Set **Root Directory** to `apps/web`. The current deployment keeps running; the setting applies to new ones.
+- Turn on **Include files outside the root directory in the Build Step**. The build reads `apps/api/prisma/schema.prisma` and the root `package-lock.json`.
+- Check that `krafta_DATABASE_URL` is set. The app now refuses to start without it.
+- Make a preview deployment of `backend` whose `krafta_DATABASE_URL` is a different database that already has the migrations. Do not continue until it builds and its pages load.
+
 **1. Set the connection and take a backup.** Use the direct connection, not a pooled one. A variable set in the shell takes priority over `apps/api/.env`. `read -rs` keeps the URL out of the shell history.
 
 ```bash
