@@ -6,14 +6,14 @@ Do not copy this behaviour into the API. **Fixed by** refers to the [backend](ba
 
 | # | Issue | Where | Fixed by |
 |---|---|---|---|
-| S1 | **Anyone can register as `ADMIN`.** Signup trusts the caller's `role`. | `app/actions/auth.ts:17` | B3 |
+| S1 | **Anyone can register as `ADMIN`.** Signup trusts the caller's `role`. | `app/actions/auth.ts` | Fixed; B3 |
 | S2 | Government IDs are stored as base64 text in the database, with no file type or size checks. | `app/actions/auth.ts:54` | B5 |
 | S3 | The liveness check is a 2-second timer that always passes. | `components/auth/signup-form.tsx:76` | F6 removes it |
 | S4 | Environment-variable admin login returns an ID with no user row. | `lib/auth.ts:35` | B3 |
 | S5 | No rate limit on login or signup. | `lib/auth.ts:23` | B3 |
 | S6 | Any signed-in user can create bookings, including a professional booking themselves. | `app/actions/booking.ts:20` | B6 |
 
-S1 is exploitable on any live deployment. Consider fixing it now instead of waiting for the migration.
+S1 is fixed in the current app (`fix/signup-validation`). B3 must keep the same rule.
 
 ## Broken flows
 

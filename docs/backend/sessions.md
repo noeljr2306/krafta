@@ -16,7 +16,7 @@ Tasks and criteria are in [deliverables.md](deliverables.md). Issue numbers (S1,
 
 | # | Session | Deliverable | Fixes |
 |---|---|---|---|
-| 0 | Urgent fixes in the current app | - | S1, O2, O5 |
+| 0 | Urgent fixes in the current app | - | S1 (done), O2, O5 |
 | 1 | Monorepo move | F1 (move only) | - |
 | 2 | API foundation | B1 | - |
 | 3 | Database | B2 | O1, O3, D4 |
@@ -35,9 +35,9 @@ S3 (fake liveness check) is web-only. F-1 to F-5, F-7 and F-9 also need web chan
 
 ## Session 0: Urgent fixes in the current app
 
-> Read `docs/known-issues.md`. In the current Next.js app, fix S1: `signup` must accept only CUSTOMER or PROFESSIONAL and refuse anything else at runtime, not just in TypeScript. Fix O2: the seed must refuse to run in production or against a non-local database unless an explicit override variable is set. Fix O5: declare `dotenv`. Change nothing else. Also give me a read-only SQL query that lists existing ADMIN users, so I can check whether S1 was abused.
+> Read `docs/known-issues.md`. S1 is already fixed. In the current Next.js app, fix O2: the seed must refuse to run in production or against a non-local database unless an explicit override variable is set. Fix O5: declare `dotenv`. Change nothing else.
 
-**Done when:** a direct call with `role: "ADMIN"` is refused. Deploy this one immediately.
+**Done when:** the seed runs on a local database and refuses a non-local one.
 
 ## Session 1: Monorepo move
 

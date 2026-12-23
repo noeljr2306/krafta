@@ -2,6 +2,8 @@
 
 The current app keeps working throughout. Each area's writes switch to the API in one step, so two sets of business rules never run at once.
 
+**The deployed site is currently staging, not production.** Until real users exist, its downtime does not block work, and the backup, rehearsal and pause steps are optional if its data can be recreated. They become required once there is real data.
+
 To build the whole backend before switching anything over, follow [backend/sessions.md](backend/sessions.md). The phases below then describe the switch, which [frontend/sessions.md](frontend/sessions.md) splits into sessions.
 
 Deliverables: [backend](backend/deliverables.md) (B), [frontend](frontend/deliverables.md) (F).
