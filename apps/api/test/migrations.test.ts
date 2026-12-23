@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 
 import { PrismaClient } from "@prisma/client";
 
-import { convertData, STEPS } from "../src/database/convert.js";
+import { type ConversionReport, convertData, STEPS } from "../src/database/convert.js";
 import { createEmptyDatabase, createTestDatabase, runPrisma } from "./support/test-database.js";
 
 const BASELINE = "20261223090000_baseline";
@@ -69,6 +69,7 @@ INSERT INTO "Review" ("id", "bookingId", "customerId", "technicianId", "rating",
 describe("migrating and converting an old database", () => {
   let url: string;
   let prisma: PrismaClient;
+  let dryRun: ConversionReport;
 
   before(async () => {
     url = await createEmptyDatabase("old_schema");
@@ -92,9 +93,23 @@ describe("migrating and converting an old database", () => {
 
   it("changes nothing in a dry run, but reports the work", async () => {
     const before = await snapshot(prisma);
-    const report = await convertData(prisma, STEPS, { apply: false });
-    assert.ok(Object.keys(report.changes).length > 0);
+    dryRun = await convertData(prisma, STEPS, { apply: false });
+    assert.ok(Object.keys(dryRun.changes).length > 0);
     assert.deepEqual(await snapshot(prisma), before);
+  });
+
+  it("does not wait for writers, or make them wait, in a dry run", async () => {
+    const other = new PrismaClient({ datasourceUrl: url });
+    try {
+      await other.$transaction(async (tx) => {
+        await tx.user.update({ where: { id: "customer" }, data: { name: "Changed" } });
+        // Waiting for the lock would outlast this transaction and fail the test.
+        await convertData(prisma, STEPS, { apply: false });
+      });
+      assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: "customer" } })).name, "Changed");
+    } finally {
+      await other.$disconnect();
+    }
   });
 
   it("runs only the steps it is given", async () => {
@@ -103,7 +118,9 @@ describe("migrating and converting an old database", () => {
   });
 
   it("converts the data, keeps every row and lists exceptions", async () => {
-    const { before, after, exceptions } = await convertData(prisma, STEPS, { apply: true });
+    const report = await convertData(prisma, STEPS, { apply: true });
+    assert.deepEqual(report, dryRun);
+    const { before, after, exceptions } = report;
     assert.deepEqual({ ...after, ledgerEntries: 0 }, before);
     assert.deepEqual(
       { users: after.users, technicians: after.technicians, bookings: after.bookings, reviews: after.reviews },

@@ -65,7 +65,7 @@ If a migration fails, the database keeps its old schema. Fix the cause, run `npx
 
 **6. Deploy the new web version**, then turn automatic deployments back on. Web builds no longer change the database, so run `npx prisma migrate deploy` before deploying any later version that adds a migration.
 
-**7. Preview the data conversion.** Without `--apply` nothing is saved.
+**7. Preview the data conversion.** Without `--apply` it only reads and takes no locks, so the site keeps working.
 
 ```bash
 npm run db:convert -- technicians emails bookings --confirm-host <database host>
@@ -82,4 +82,4 @@ Review the exceptions, but do not apply yet.
 | `emails` | At the phase 2 switch | The old login matches capitals exactly |
 | `bookings` | At the phase 3 switch, before the API takes payments | The old app does not write ledger entries |
 
-Stop writes from the old app first. Take a backup, do a dry run, then add `--apply`. Running a step again is safe: it only touches rows that still need it.
+Stop writes from the old app first. Take a backup, do a dry run, then add `--apply`. Applying blocks other writes until it finishes, and gives up if it cannot start within 10 seconds. Running a step again is safe: it only touches rows that still need it.

@@ -21,43 +21,48 @@ export interface ConversionReport {
 }
 
 type Tx = Prisma.TransactionClient;
-type Log = Pick<ConversionReport, "changes" | "exceptions">;
+type Log = Pick<ConversionReport, "changes" | "exceptions"> & { newLedgerEntries: number };
 
 const HOURS_48 = 48 * 60 * 60 * 1000;
-
-class DryRun extends Error {}
 
 /**
  * Converts old data to the new columns, in one transaction. A step only touches rows
  * that still need it, so running it again changes nothing.
- * Without `apply` the same work is done and then rolled back, so the report is exact.
+ * Without `apply` it only reads, from one snapshot and without locks, so it is safe
+ * to run while the database is in use.
  */
 export async function convertData(
   prisma: PrismaClient,
   steps: readonly Step[],
   { apply }: { apply: boolean },
 ): Promise<ConversionReport> {
-  let report: ConversionReport | undefined;
-  try {
-    await prisma.$transaction(
-      async (tx) => {
+  return prisma.$transaction(
+    async (tx) => {
+      if (apply) {
         // Reads continue. Writes wait, so no row changes between reading and converting it.
+        // Gives up if another transaction is in the way, instead of holding up everyone behind it.
+        await tx.$executeRaw`SET LOCAL lock_timeout = '10s'`;
         await tx.$executeRaw`LOCK TABLE "User", "Technician", "Booking", "Review", "LedgerEntry" IN SHARE ROW EXCLUSIVE MODE`;
-        const before = await countRows(tx);
-        const log: Log = { changes: {}, exceptions: [] };
-        if (steps.includes("technicians")) await convertTechnicians(tx, log);
-        if (steps.includes("emails")) await convertEmails(tx, log);
-        if (steps.includes("bookings")) await convertBookings(tx, log);
-        report = { before, after: await countRows(tx), ...log };
-        if (!apply) throw new DryRun();
-      },
-      { maxWait: 10_000, timeout: 10 * 60_000 },
-    );
-  } catch (error) {
-    if (!(error instanceof DryRun)) throw error;
-  }
-  if (!report) throw new Error("The conversion did not run");
-  return report;
+      } else {
+        await tx.$executeRaw`SET TRANSACTION READ ONLY`;
+      }
+      const before = await countRows(tx);
+      const log: Log = { changes: {}, exceptions: [], newLedgerEntries: 0 };
+      if (steps.includes("technicians")) await convertTechnicians(tx, log, apply);
+      if (steps.includes("emails")) await convertEmails(tx, log, apply);
+      if (steps.includes("bookings")) await convertBookings(tx, log, apply);
+      const { newLedgerEntries, ...report } = log;
+      const after = apply
+        ? await countRows(tx)
+        : { ...before, ledgerEntries: before.ledgerEntries + newLedgerEntries };
+      return { before, after, ...report };
+    },
+    {
+      maxWait: 10_000,
+      timeout: 10 * 60_000,
+      ...(apply ? {} : { isolationLevel: "RepeatableRead" as const }),
+    },
+  );
 }
 
 async function countRows(tx: Tx): Promise<RowCounts> {
@@ -74,7 +79,7 @@ function count(log: Log, change: string, by = 1): void {
   if (by > 0) log.changes[change] = (log.changes[change] ?? 0) + by;
 }
 
-async function convertTechnicians(tx: Tx, log: Log): Promise<void> {
+async function convertTechnicians(tx: Tx, log: Log, apply: boolean): Promise<void> {
   const technicians = await tx.technician.findMany({
     select: {
       id: true,
@@ -115,7 +120,9 @@ async function convertTechnicians(tx: Tx, log: Log): Promise<void> {
       count(log, "technicians given categoryList");
     }
 
-    if (Object.keys(data).length > 0) await tx.technician.update({ where: { id: row.id }, data, select: { id: true } });
+    if (apply && Object.keys(data).length > 0) {
+      await tx.technician.update({ where: { id: row.id }, data, select: { id: true } });
+    }
   }
 }
 
@@ -123,7 +130,7 @@ function splitList(text: string): string[] {
   return [...new Set(text.split(",").map((item) => item.trim()).filter(Boolean))];
 }
 
-async function convertEmails(tx: Tx, log: Log): Promise<void> {
+async function convertEmails(tx: Tx, log: Log, apply: boolean): Promise<void> {
   const users = await tx.user.findMany({
     where: { email: { not: null } },
     select: { id: true, email: true },
@@ -142,23 +149,21 @@ async function convertEmails(tx: Tx, log: Log): Promise<void> {
     if (owners.length > 1) {
       log.exceptions.push(`Users ${owners.map(({ id }) => id).join(", ")}: same email apart from capitals, left unchanged`);
     } else if (owner && owner.email !== email) {
-      await tx.user.update({ where: { id: owner.id }, data: { email }, select: { id: true } });
+      if (apply) await tx.user.update({ where: { id: owner.id }, data: { email }, select: { id: true } });
       count(log, "emails set to lowercase");
     }
   }
 }
 
-async function convertBookings(tx: Tx, log: Log): Promise<void> {
+async function convertBookings(tx: Tx, log: Log, apply: boolean): Promise<void> {
   // "ESCROW" was the default, so before payment it does not mean the customer chose it.
-  const unchosen = await tx.booking.updateMany({
-    where: {
-      status: { in: ["PENDING", "ACCEPTED", "REJECTED", "CANCELLED"] },
-      paymentMethod: "ESCROW",
-      escrowStatus: "NONE",
-    },
-    data: { paymentMethod: null },
-  });
-  count(log, "bookings with an unchosen payment method cleared", unchosen.count);
+  const unchosen: Prisma.BookingWhereInput = {
+    status: { in: ["PENDING", "ACCEPTED", "REJECTED", "CANCELLED"] },
+    paymentMethod: "ESCROW",
+    escrowStatus: "NONE",
+  };
+  count(log, "bookings with an unchosen payment method cleared", await tx.booking.count({ where: unchosen }));
+  if (apply) await tx.booking.updateMany({ where: unchosen, data: { paymentMethod: null } });
 
   const bookings = await tx.booking.findMany({
     where: { OR: [{ status: { in: ["PAID", "DISPUTED", "COMPLETED"] } }, { escrowStatus: { not: "NONE" } }] },
@@ -173,13 +178,16 @@ async function convertBookings(tx: Tx, log: Log): Promise<void> {
       continue;
     }
     if (booking.status === "PAID" && booking.escrowStatus === "NONE") {
-      await tx.booking.update({ where: { id: booking.id }, data: { escrowStatus: "HELD" }, select: { id: true } });
+      if (apply) {
+        await tx.booking.update({ where: { id: booking.id }, data: { escrowStatus: "HELD" }, select: { id: true } });
+      }
       count(log, "PAID bookings set to HELD");
     }
     const existing = new Set(booking.ledgerEntries.map(({ type }) => type));
     const missing = expected.filter(({ type }) => !existing.has(type));
     if (missing.length === 0) continue;
-    await tx.ledgerEntry.createMany({ data: missing });
+    if (apply) await tx.ledgerEntry.createMany({ data: missing });
+    log.newLedgerEntries += missing.length;
     for (const { type } of missing) count(log, `ledger ${type} entries added`);
   }
 }
