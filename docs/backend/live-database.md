@@ -82,4 +82,6 @@ Review the exceptions, but do not apply yet.
 | `emails` | At the phase 2 switch | The old login matches capitals exactly |
 | `bookings` | At the phase 3 switch, before the API takes payments | The old app does not write ledger entries |
 
-Stop writes from the old app first. Take a backup, do a dry run, then add `--apply`. Applying blocks other writes until it finishes, and gives up if it cannot start within 10 seconds. Running a step again is safe: it only touches rows that still need it.
+Stop writes from the old app first. Take a backup, do a dry run, then add `--apply`. Applying blocks other writes until it finishes, and gives up if it cannot start within 10 seconds. Apply `technicians` before the API accepts any changes to profiles.
+
+Running a step again is safe. `emails` and `bookings` only touch rows that still need it, so repeat them after correcting an exception. `technicians` is applied once and then skipped, because the old columns do not show what the API has decided since. An `AuditLog` row with the action `data.converted` records this. If the switch is undone and the old app has made changes, delete that row before converting again.

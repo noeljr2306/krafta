@@ -27,7 +27,8 @@ const HOURS_48 = 48 * 60 * 60 * 1000;
 
 /**
  * Converts old data to the new columns, in one transaction. A step only touches rows
- * that still need it, so running it again changes nothing.
+ * that still need it, so running it again changes nothing. `technicians` is applied once
+ * only: later, the old columns no longer say what the API has decided since.
  * Without `apply` it only reads, from one snapshot and without locks, so it is safe
  * to run while the database is in use.
  */
@@ -48,7 +49,7 @@ export async function convertData(
       }
       const before = await countRows(tx);
       const log: Log = { changes: {}, exceptions: [], newLedgerEntries: 0 };
-      if (steps.includes("technicians")) await convertTechnicians(tx, log, apply);
+      if (steps.includes("technicians")) await convertTechniciansOnce(tx, log, apply);
       if (steps.includes("emails")) await convertEmails(tx, log, apply);
       if (steps.includes("bookings")) await convertBookings(tx, log, apply);
       const { newLedgerEntries, ...report } = log;
@@ -77,6 +78,19 @@ async function countRows(tx: Tx): Promise<RowCounts> {
 
 function count(log: Log, change: string, by = 1): void {
   if (by > 0) log.changes[change] = (log.changes[change] ?? 0) + by;
+}
+
+const APPLIED = { action: "data.converted", targetType: "ConversionStep", targetId: "technicians" };
+
+async function convertTechniciansOnce(tx: Tx, log: Log, apply: boolean): Promise<void> {
+  const applied = await tx.auditLog.findFirst({ where: APPLIED });
+  if (applied) {
+    log.exceptions.push(`Step technicians: skipped, already applied on ${applied.createdAt.toISOString()}`);
+    return;
+  }
+  await convertTechnicians(tx, log, apply);
+  // The table lock is still held, so two runs cannot both get here.
+  if (apply) await tx.auditLog.create({ data: APPLIED });
 }
 
 async function convertTechnicians(tx: Tx, log: Log, apply: boolean): Promise<void> {

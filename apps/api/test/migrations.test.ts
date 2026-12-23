@@ -176,9 +176,24 @@ describe("migrating and converting an old database", () => {
     const before = await snapshot(prisma);
     const { changes, exceptions } = await convertData(prisma, STEPS, { apply: true });
     assert.deepEqual(changes, {});
+    assert.match(exceptions[0] ?? "", /^Step technicians: skipped, already applied on 20/);
     assert.equal(exceptions.length, 5);
     assert.deepEqual(await snapshot(prisma), before);
     assert.match(await runPrisma(url, "migrate", "deploy"), /No pending migrations/);
+  });
+
+  it("keeps what the API decided after the conversion", async () => {
+    // Rejected by the API and submitted again, with the old columns left as they were.
+    await prisma.technician.update({
+      where: { id: "verified" },
+      data: { applicationStatus: "PENDING", skillList: [], isVerified: true },
+    });
+    const before = await snapshot(prisma);
+    for (const apply of [false, true]) {
+      const { changes } = await convertData(prisma, ["technicians"], { apply });
+      assert.deepEqual(changes, {});
+    }
+    assert.deepEqual(await snapshot(prisma), before);
   });
 });
 
