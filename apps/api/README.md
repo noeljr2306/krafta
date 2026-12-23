@@ -10,6 +10,8 @@ Needs Node.js 20.12+ and Docker. From the repository root:
 npm install
 npm run services:up                       # local Postgres and S3-compatible store
 cp apps/api/.env.example apps/api/.env
+npm run db:migrate                        # create the tables
+npm run db:seed                           # demo data; deletes everything first
 npm run dev:api
 ```
 
@@ -37,6 +39,10 @@ Run from the root with `-w api`, for example `npm test -w api`.
 | `build` / `start` | Compiles to `dist/` / runs it |
 | `lint`, `typecheck` | Static checks |
 | `test` | Unit and end-to-end tests. Needs `services:up` |
+| `db:migrate` | Applies migrations that have not run yet |
+| `prisma:migrate` | Creates and applies a migration after a schema change. Local only |
+| `db:seed` | Replaces all data with demo data. Local only |
+| `db:convert` | Converts old data to the new columns. A dry run unless `--apply` is given |
 | `openapi:export` | Writes `apps/api/openapi.json` (not committed). Needs no database |
 
 ## Tests
@@ -50,4 +56,10 @@ End-to-end tests start the real app. Each test file that needs data calls `creat
 - Request bodies: a DTO class with `class-validator`. Unknown fields are rejected.
 - Logs: JSON (readable in development) with the request ID, which is also in the `X-Request-Id` response header. Headers, bodies and query strings are not logged, and common secret fields are redacted. Do not put secrets in log messages.
 
-Until the schema moves here in session 3, the API uses the Prisma client generated from `apps/web/prisma/schema.prisma`.
+## Database
+
+`prisma/schema.prisma` is the only schema, and the web app generates its client from it too. Never use `prisma db push`: change the schema, run `npm run prisma:migrate`, and read the generated SQL. Prisma replaces a column by dropping it, which loses its data.
+
+Demo accounts use the password `krafta-demo`, for example `admin@krafta.local`, `ada@krafta.local` (customer) and `maria@krafta.local` (professional). The seed refuses production and databases on other machines. Overriding that needs both `ALLOW_DESTRUCTIVE_SEED=true` and `SEED_PASSWORD`.
+
+Existing databases made with `db push`, including the live one: see [live-database.md](../../docs/backend/live-database.md).

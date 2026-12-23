@@ -10,7 +10,7 @@ A full-stack demo application that connects customers with verified local servic
 - UI: **Tailwind CSS v4**
 - Auth: **next-auth** (Credentials provider)
 - ORM: **Prisma** with **PostgreSQL**
-- DB seed + demo data included (see `apps/web/prisma/seed.ts`)
+- DB seed + demo data included (see `apps/api/prisma/seed.ts`)
 
 ---
 
@@ -56,9 +56,13 @@ npm install
 3. Create the tables and seed the DB (**seeding deletes all existing data**):
 
 ```bash
-npm run db:push
+cp apps/api/.env.example apps/api/.env   # local Postgres from docker-compose.yml
+npm run services:up
+npm run db:migrate
 npm run db:seed
 ```
+
+These commands use `DATABASE_URL` in `apps/api/.env`. Point `krafta_DATABASE_URL` in `apps/web/.env` at the same database.
 
 4. Start dev server:
 
@@ -72,10 +76,10 @@ Open http://localhost:3000
 
 ## Notes about the database and seeding 🔧
 
-- The project uses **PostgreSQL** (see `apps/web/prisma/schema.prisma`). There are no migrations yet; the schema is applied with `npm run db:push`.
-- `npm run build` also runs `prisma db push` against the configured database. To check a build without that, run `npx next build` in `apps/web`. The build reads the database, so it needs one with the tables created.
-- The seed script (`apps/web/prisma/seed.ts`) replaces all data with demo users, technicians, bookings and reviews. Demo users have hashed passwords. To sign in with a password you know, use the signup page.
-- The seed refuses to run in production or when the database is not on this machine. To override this, set `ALLOW_DESTRUCTIVE_SEED=true` for that one command. Do not put it in `.env`.
+- The project uses **PostgreSQL** (see `apps/api/prisma/schema.prisma`). The schema changes only through migrations, applied with `npm run db:migrate`.
+- `npm run build` does not change the database, but it reads it, so apply the migrations first. For the deployed database, see `docs/backend/live-database.md`.
+- The seed script (`apps/api/prisma/seed.ts`) replaces all data with demo users, technicians, bookings and reviews. Every demo account, such as `admin@krafta.local`, uses the password `krafta-demo`.
+- The seed refuses to run in production or when the database is not on this machine. To override this, set `ALLOW_DESTRUCTIVE_SEED=true` and a private `SEED_PASSWORD` for that one command. Do not put them in `.env`.
 - If `DEFAULT_ADMIN_EMAIL` and `DEFAULT_ADMIN_PASS` are set, they work as an admin login (see `apps/web/lib/auth.ts`).
 
 ---
@@ -90,17 +94,19 @@ Open http://localhost:3000
 ## Useful scripts
 
 - `npm run dev` — start dev server
-- `npm run build` — applies the schema to the database, then builds
+- `npm run build` — generates the Prisma client, then builds the web app
 - `npm start` — run production server
 - `npm run lint` — run ESLint in every workspace
 - `npm run typecheck` — run the TypeScript compiler without output in every workspace
-- `npm test` — run all tests. The API tests need `npm run services:up`; for the web tests alone use `npm test -w web`
+- `npm test` — run all tests. They need `npm run services:up`
 - `npm run dev:api` — start the API
 - `npm run services:up` / `services:down` — start or stop the API's local Postgres and file store
 - `npm run prisma:generate` — generate Prisma client
-- `npm run db:push` — apply the Prisma schema to the database
+- `npm run db:migrate` — apply migrations that have not run yet
+- `npm run prisma:migrate` — create a migration after changing the schema
+- `npm run db:convert` — convert old data to the new columns (a dry run by default)
 - `npm run prisma:studio` — opens Prisma Studio
-- `npm run db:seed` — run the seed script (`prisma db seed`)
+- `npm run db:seed` — replace all data with demo data
 
 ---
 
@@ -110,9 +116,9 @@ Open http://localhost:3000
   - `app/` — Next.js App Router pages and server actions
   - `components/` — UI components grouped by feature
   - `lib/` — app utilities (auth, Prisma client)
-  - `prisma/` — `schema.prisma` and `seed.ts`
   - `public/` — static assets
 - `apps/api/` — the NestJS API, a workspace named `api`
+  - `prisma/` — the schema, migrations and seed
 - `docker-compose.yml` — local services for the API
 - `docs/` — product, architecture and build plan
 
@@ -121,8 +127,8 @@ Open http://localhost:3000
 ## Development tips 💡
 
 - Use `npm run prisma:studio` to inspect and edit data in the DB during development.
-- If you change the Prisma schema, run `npm run db:push`.
-- When testing credentials sign-in, use the signup UI or set a known `hashedPassword` on a seed user.
+- If you change the Prisma schema, run `npm run prisma:migrate`.
+- When testing credentials sign-in, use the signup UI or a seeded account.
 
 ---
 

@@ -14,10 +14,10 @@ A deliverable is done when its criteria pass and its tests are included.
 **Done when:** a clean clone boots with documented commands, and a missing variable stops startup with a clear message.
 
 ## B2. Database
-- [ ] Baseline migration matching the live schema, then the additive changes
-- [ ] Data conversion scripts that are safe to run twice
-- [ ] Seed that refuses to run in production and covers every booking status
-- [ ] Remove `prisma db push` from builds and `apps/web/prisma/dev.db` from git
+- [ ] Baseline migration matching the live schema, then the additive changes. Both are written and tested; tick after step 2 of [live-database.md](live-database.md) confirms the match
+- [x] Data conversion scripts that are safe to run twice
+- [x] Seed that refuses to run in production and covers every booking status
+- [x] Remove `prisma db push` from builds and `apps/web/prisma/dev.db` from git
 
 **Done when:** migrations and conversion run on a copy of current data, with row counts unchanged and exceptions listed.
 

@@ -12,7 +12,7 @@ Deliverables: [backend](backend/deliverables.md) (B), [frontend](frontend/delive
 - Move the app to `apps/web` unchanged and create `apps/api`.
 - Move the Prisma schema to `apps/api/prisma`. Until F8, web generates its Prisma client from that same file.
 - **Remove `prisma db push` from the web build in the same change that adds migrations.** Otherwise a web deploy could alter or drop what the API created.
-- Baseline the live schema with `prisma migrate resolve --applied`, after taking a backup.
+- Baseline the live schema with `prisma migrate resolve --applied`, after taking a backup. Exact steps: [backend/live-database.md](backend/live-database.md).
 
 **Exit:** both apps run locally, the old app behaves as before, and migrations are the only way the schema changes.
 
@@ -21,6 +21,7 @@ Deliverables: [backend](backend/deliverables.md) (B), [frontend](frontend/delive
 - Keep a small `getSession()` helper in web that returns the old session shape from the new cookie, so remaining server actions still work.
 - Ship the onboarding part of F6 and the verification part of F7 (with their B9 endpoints) here. New professionals start as `DRAFT` and need a way to submit; admins need the new ID viewer.
 - Ship the public pages (F4) here too. The old technician pages read columns the API no longer updates.
+- Apply the `technicians` and `emails` steps of the [data conversion](backend/live-database.md#when-to-apply-the-conversion).
 - Copy base64 IDs to the bucket, verify them, then clear the column.
 
 **Exit:** a new professional can sign up, complete a profile, be approved and appear in search.
@@ -28,7 +29,7 @@ Deliverables: [backend](backend/deliverables.md) (B), [frontend](frontend/delive
 ## Phase 3: Core flow (B6, B7, B8, F5, F6)
 - Switch all booking, payment and review writes together, since they share the state machine.
 - Include the dispute parts of B9 and F7. Leaving dispute resolution on the old action would bypass the ledger.
-- Backfill the ledger for existing escrow bookings first.
+- Backfill the ledger for existing escrow bookings first, with the `bookings` step of the conversion.
 
 **Exit:** escrow, cash, cancel and dispute journeys all finish through the API.
 
@@ -43,6 +44,6 @@ Deliverables: [backend](backend/deliverables.md) (B), [frontend](frontend/delive
 Tests are written with each deliverable. This phase completes coverage, CI, containers and the deploy guide.
 
 ## Rollback
-- Schema changes add first and remove later, so the previous release can still run.
+- Schema changes add first and remove later, so the previous release can still run. The exception is the first migration in phase 1: it turns two text columns into enums, which the release before it cannot read.
 - Phases 2 and 3 each switch in one web release. Redeploying the previous one restores the old path, but bookings already changed by the API must be checked against the ledger.
 - Take a database backup before phases 1, 2, 3 and the column removal in phase 4.

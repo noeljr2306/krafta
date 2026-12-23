@@ -38,16 +38,16 @@ S1 is fixed in the current app (`fix/signup-validation`). B3 must keep the same 
 | D1 | Status is checked, then updated separately, so two requests can both succeed. | all of `app/actions/booking.ts` | B6 |
 | D2 | Review creation and rating update are not in one transaction. | `app/actions/review.ts:57` | B8 |
 | D3 | Ratings are not checked to be whole numbers. | `app/actions/review.ts:30` | B8 |
-| D4 | Skills and categories are comma-separated text. | `prisma/schema.prisma` | B2 |
+| D4 | Skills and categories are comma-separated text. | `prisma/schema.prisma` | New columns added; filled by the phase 2 conversion |
 
 ## Operations
 
 | # | Issue | Where | Fixed by |
 |---|---|---|---|
-| O1 | Every build runs `prisma db push`, changing the schema without migrations. | `package.json` | B2 |
-| O2 | Seeding deletes all data, with no protection against running on production. | `prisma/seed.ts` | Fixed; B2 |
-| O3 | `prisma/dev.db` is committed, although the app uses Postgres. | `prisma/dev.db` | B2 |
+| O1 | Every build runs `prisma db push`, changing the schema without migrations. | `package.json` | Fixed |
+| O2 | Seeding deletes all data, with no protection against running on production. | `prisma/seed.ts` | Fixed |
+| O3 | `prisma/dev.db` is committed, although the app uses Postgres. | `prisma/dev.db` | Removed; still in git history |
 | O4 | No CI, and no tests except for the seed guard. | - | B11, F9 |
-| O5 | `dotenv` is used by the seed but is not a declared dependency. | `prisma/seed.ts` | Fixed; B2 |
+| O5 | `dotenv` is used by the seed but is not a declared dependency. | `prisma/seed.ts` | Fixed |
 
-O2 and O5 are fixed in the current app (`prisma/seed-guard.ts`). The new seed in B2 must keep the same guard.
+The seed and its guard are now in `apps/api/prisma`. `dev.db` held names, emails and password hashes from test signups, and git history still has them.

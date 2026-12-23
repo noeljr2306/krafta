@@ -1,6 +1,6 @@
 # Data model and booking rules
 
-Starting point: `apps/web/prisma/schema.prisma`. Changes are additive until phase 4 of the [migration plan](../migration-plan.md).
+Schema: `apps/api/prisma/schema.prisma`, changed only through migrations. Columns and tables are not dropped until phase 4 of the [migration plan](../migration-plan.md).
 
 ## Schema changes
 
@@ -8,7 +8,7 @@ Starting point: `apps/web/prisma/schema.prisma`. Changes are additive until phas
 |---|---|
 | `User` | Add `deactivatedAt`. Store emails in lowercase; check for clashes before migrating |
 | `Technician` | `applicationStatus` becomes an enum: `DRAFT`, `PENDING`, `APPROVED`, `REJECTED`. Add `rejectionReason`, `submittedAt`, `idDocumentKey` |
-| `Technician` | `skills` and `categories` become text arrays, in new columns. `idDocument` and `isVerified` are dropped later |
+| `Technician` | `skills` and `categories` become text arrays, in the new columns `skillList` and `categoryList`. `idDocument` and `isVerified` are dropped later |
 | `Booking` | Add `workDoneAt`, `cancelledAt`, `cancelledById`, `cancelReason`. `paymentMethod` becomes null until the customer chooses |
 | `Booking` | `escrowStatus` becomes an enum: `NONE`, `HELD`, `DISPUTED`, `RELEASED`, `REFUNDED` |
 | `RefreshSession` (new) | `userId`, `tokenHash`, `previousTokenHash`, `rotatedAt`, `expiresAt`, `revokedAt`, `device` |
@@ -19,9 +19,15 @@ Starting point: `apps/web/prisma/schema.prisma`. Changes are additive until phas
 Indexes: `Booking(customerId, status)`, `Booking(technicianId, status)`, `Booking(status, escrowDeadline)`, `Technician(applicationStatus, city)`.
 
 ### Converting existing data
-- `isVerified = true` becomes `APPROVED`, whatever `applicationStatus` says. The seed data has verified professionals marked `PENDING`.
+Run by `npm run db:convert`; see [live-database.md](live-database.md) for when to apply each step.
+
+- `isVerified = true` becomes `APPROVED`, even if `applicationStatus` is `PENDING`, as in the old seed data. If it is `REJECTED`, the row is listed for manual review: the old app never writes that, so the API must have rejected them.
 - Unverified profiles with a blank bio or city become `DRAFT`, so their owners can finish them.
-- `PAID` bookings get a `HOLD` entry. Completed escrow bookings get `HOLD` and `RELEASE`; refunded ones get `HOLD` and `REFUND`. Skip rows without a price and list them for manual review.
+- Emails become lowercase. Accounts that would clash are listed and left unchanged.
+- `ESCROW` was the default payment method, so it is cleared on bookings that were never paid.
+- `PAID` and `DISPUTED` bookings get a `HOLD` entry. Released bookings get `HOLD` and `RELEASE`; refunded ones get `HOLD` and `REFUND`. These entries have the provider `legacy`.
+- `PAID` bookings with escrow `NONE` become `HELD`.
+- Listed for manual review, with no ledger entries: rows without a price, `COMPLETED` escrow bookings with escrow `NONE`, and rows whose status and escrow contradict each other.
 - Existing `PAID` bookings have no `workDoneAt`, so they are not auto-released until the professional marks the work done.
 
 ## Booking state machine
