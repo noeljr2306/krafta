@@ -3,7 +3,8 @@ import { after, before, describe, it } from "node:test";
 
 import type { Response } from "supertest";
 
-import { RATE_LIMITS, RateLimiter } from "../src/auth/rate-limiter.js";
+import { LOGIN_FAILURE_ALERT, RATE_LIMITS, RateLimiter } from "../src/auth/rate-limiter.js";
+import { PrismaService } from "../src/prisma/prisma.service.js";
 import { PASSWORD, postAuth, signUp } from "./support/accounts.js";
 import { createTestApp, type TestApp } from "./support/test-app.js";
 import { createTestDatabase } from "./support/test-database.js";
@@ -41,12 +42,33 @@ describe("rate limits", () => {
     assert.equal((await postAuth(test, "login", login)).status, 200);
   });
 
-  it("limits failed logins by email from many addresses", async () => {
-    const { limit, windowMs } = RATE_LIMITS.loginEmail;
-    const body = { email: "spread@example.com", password: "wrong password" };
-    for (let i = 0; i < limit - 1; i++) limiter.hit("loginEmail", body.email);
-    assert.equal((await postAuth(test, "login", body)).status, 401);
-    assertLimited(await postAuth(test, "login", body), windowMs);
+  it("warns about failures from many addresses, but still lets the user in", async () => {
+    const email = "spread@example.com";
+    const { userId } = await signUp(test, email);
+    for (let i = 0; i < LOGIN_FAILURE_ALERT.threshold - 1; i++) limiter.loginFailed(email);
+    const warnings = () => test.logs.filter(({ msg }) => msg === "Many failed logins for one email");
+    assert.equal(warnings().length, 0);
+    for (let i = 0; i < 2; i++) {
+      assert.equal((await postAuth(test, "login", { email, password: "wrong password" })).status, 401);
+    }
+    assert.deepEqual(warnings().map((entry) => entry.userId), [userId]);
+    assert.ok(!JSON.stringify(test.logs).includes(email));
+    assert.equal((await postAuth(test, "login", { email, password: PASSWORD })).status, 200);
+  });
+
+  it("does not count logins that failed because of the database", async () => {
+    const body = { email: "outage@example.com", password: PASSWORD };
+    await signUp(test, body.email);
+    const ip = "192.0.2.12";
+    // Prisma's client cannot be mocked with mock.method, because it creates its methods on demand.
+    const prisma = test.app.get(PrismaService);
+    const original = prisma.$queryRaw.bind(prisma);
+    prisma.$queryRaw = (() => Promise.reject(new Error("down"))) as typeof original;
+    for (let i = 0; i < RATE_LIMITS.loginEmailIp.limit; i++) {
+      assert.equal((await postAuth(test, "login", body, ip)).status, 500);
+    }
+    prisma.$queryRaw = original;
+    assert.equal((await postAuth(test, "login", body, ip)).status, 200);
   });
 
   it("does not count successful logins", async () => {

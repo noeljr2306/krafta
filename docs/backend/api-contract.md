@@ -49,7 +49,7 @@ Refresh errors: `SESSION_REVOKED` (ended, expired, or an old token was reused) a
 
 | Rate limit | Allowed |
 |---|---|
-| Login | Per 15 minutes: 10 failures per email and IP, 100 failures per email, and 100 attempts per IP |
+| Login | Per 15 minutes: 10 failures per email and IP, and 100 attempts per IP. 100 failures for one email log a warning but never block it, so nobody can lock a user out |
 | Signup | 20 per hour per IP |
 | Refresh | 30 per minute per session, and 300 per minute per IP |
 
