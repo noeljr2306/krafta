@@ -15,6 +15,8 @@ A deliverable is done when its criteria pass and its tests are included.
 - [ ] Login, signup and logout route handlers with httpOnly cookies
 - [ ] Refresh and role-based redirects in `proxy.ts`
 - [ ] `/api/proxy/*` handler with `Origin` checks
+- [ ] Send the real client IP to the API, in a way it can trust. Otherwise all web users share the web server's address and its rate limits (required before cut-over)
+- [ ] Remove the environment-variable admin login (S4), after creating a real admin with `npm run admin:create`
 - [ ] Temporary `getSession()` helper for remaining server actions; remove next-auth
 
 **Done when:** sessions survive access-token expiry without a visible interruption, parallel requests do not log users out, and no token is readable from JavaScript.

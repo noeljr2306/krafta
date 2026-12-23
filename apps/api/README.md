@@ -4,7 +4,7 @@ NestJS API that will hold all business rules. Design: [architecture](../../docs/
 
 ## Run it
 
-Needs Node.js 20.12+ and Docker. From the repository root:
+Needs Node.js 20.19+, 22.12+ or 24+ and Docker. From the repository root:
 
 ```bash
 npm install
@@ -41,9 +41,18 @@ Run from the root with `-w api`, for example `npm test -w api`.
 | `test` | Unit and end-to-end tests. Needs `services:up` |
 | `db:migrate` | Applies migrations that have not run yet |
 | `prisma:migrate` | Creates and applies a migration after a schema change. Local only |
+| `admin:create` | Creates an admin user. See below |
 | `db:seed` | Replaces all data with demo data. Local only |
 | `db:convert` | Converts old data to the new columns. A dry run unless `--apply` is given |
 | `openapi:export` | Writes `apps/api/openapi.json` (not committed). Needs no database |
+
+## Create an admin
+
+```bash
+npm run admin:create -- --email you@example.com --name "Your Name"
+```
+
+It asks for the password without showing it, and refuses an email that already exists. It uses `DATABASE_URL`; a database on another machine also needs `--confirm-host <host>`.
 
 ## Tests
 
@@ -53,6 +62,8 @@ End-to-end tests start the real app. Each test file that needs data calls `creat
 
 - Settings: add the variable to `src/config/env.ts` and `.env.example`, then inject `Env`.
 - Errors: throw `ApiException` with a code from `src/errors/api-exception.ts`. Unexpected errors reach the client only as `INTERNAL_ERROR`.
+- Access: every route needs an access token. Use `@Public()` to open one, `@Roles("ADMIN")` to limit it, and `@RequireActive()` where a deactivated user must be stopped at once, such as payments. Admin routes always check this. `@CurrentUser()` gives the caller.
+- Rate limits: `src/auth/rate-limiter.ts`. Behind a reverse proxy, set `TRUST_PROXY` to the number of proxies, or every client shares one address.
 - Request bodies: a DTO class with `class-validator`. Unknown fields are rejected.
 - Logs: JSON (readable in development) with the request ID, which is also in the `X-Request-Id` response header. Headers, bodies and query strings are not logged, and common secret fields are redacted. Do not put secrets in log messages.
 

@@ -43,7 +43,17 @@ For `VALIDATION_FAILED`, `details.fields` maps each invalid field to its message
 | `GET /auth/me` | User | `{ id, name, email, role, image, phone }` |
 | `PATCH /users/me` | User | `{ name?, phone? }` |
 
-Minimum password length is 8 for new accounts. Existing 6-character passwords still work.
+New passwords need at least 8 characters and at most 72 bytes. Existing 6-character passwords still work. New emails are stored in lower case.
+
+Refresh errors: `SESSION_REVOKED` (ended, expired, or an old token was reused) and `UNAUTHENTICATED` (not a token issued by the API) both mean signing in again. Parallel refreshes with one token return the same new refresh token for 30 seconds.
+
+| Rate limit | Allowed |
+|---|---|
+| Login | 10 per 15 minutes per email, and 100 per 15 minutes per IP |
+| Signup | 20 per hour per IP |
+| Refresh | 30 per minute per session, and 300 per minute per IP |
+
+`RATE_LIMITED` has `details.retryAfterSeconds` and a `Retry-After` header.
 
 ## Technicians
 

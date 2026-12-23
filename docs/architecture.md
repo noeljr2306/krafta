@@ -50,10 +50,13 @@ Mobile should be a separate Expo app. It can share the API client and types, not
 The API issues the tokens. This replaces next-auth.
 
 - **Access token:** JWT, 15 minutes, containing user ID, role and session ID.
-- **Refresh token:** random, 30 days, stored hashed, and replaced on every use. Reusing an old one revokes the session.
-- **Grace window:** the previous refresh token stays valid for 30 seconds. Without this, parallel page requests would look like theft and log users out.
-- Existing bcrypt password hashes keep working.
-- Deactivating a user revokes their sessions. The remaining access token lasts at most 15 minutes, so admin and payment endpoints also check that the user is active.
+- **Refresh token:** 30 days from its last use, stored hashed, and replaced on every use. Reusing any older one revokes the session. Tokens are signed, so a made-up one cannot.
+- **Grace window:** the previous refresh token stays valid for 30 seconds. Without this, parallel page requests would look like theft and log users out. Every request in the window gets the same new token, which is derived from the old one with the server key.
+- Both are signed with `JWT_SECRET`. Changing it signs everyone out.
+- Existing bcrypt password hashes keep working. Login ignores the case of the email, unless two accounts differ only by case.
+- Deactivating a user revokes their sessions. The remaining access token lasts at most 15 minutes, so admin and payment endpoints also check that the user is active. Logout works the same way: it revokes the session, and the access token expires on its own.
+- Every API route needs a token unless marked `@Public()`.
+- Rate limits are counted in memory, so each API instance counts separately and a restart resets them.
 
 **Mobile and services:** send `Authorization: Bearer <access token>`. Mobile keeps the refresh token in secure storage.
 

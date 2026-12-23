@@ -80,7 +80,7 @@ Open http://localhost:3000
 - `npm run build` does not change the database, but it reads it, so apply the migrations first. For the deployed database, see `docs/backend/live-database.md`.
 - The seed script (`apps/api/prisma/seed.ts`) replaces all data with demo users, technicians, bookings and reviews. Every demo account, such as `admin@krafta.local`, uses the password `krafta-demo`.
 - The seed refuses to run in production or when the database is not on this machine. To override this, set `ALLOW_DESTRUCTIVE_SEED=true` and a private `SEED_PASSWORD` for that one command. Do not put them in `.env`.
-- If `DEFAULT_ADMIN_EMAIL` and `DEFAULT_ADMIN_PASS` are set, they work as an admin login (see `apps/web/lib/auth.ts`).
+- If `DEFAULT_ADMIN_EMAIL` and `DEFAULT_ADMIN_PASS` are set, they work as an admin login in the web app (see `apps/web/lib/auth.ts`). This is temporary: create a real admin with `npm run admin:create -- --email <email> --name <name>`.
 
 ---
 

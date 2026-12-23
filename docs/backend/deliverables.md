@@ -22,10 +22,10 @@ A deliverable is done when its criteria pass and its tests are included.
 **Done when:** migrations and conversion run on a copy of current data, with row counts unchanged and exceptions listed.
 
 ## B3. Auth
-- [ ] Signup, login, refresh with rotation and grace window, logout, `me`
-- [ ] JWT and role guards, applied by default with public routes marked explicitly
-- [ ] Rate limits on login, signup and refresh
-- [ ] Command to create a real admin user, replacing the environment-variable login
+- [x] Signup, login, refresh with rotation and grace window, logout, `me`
+- [x] JWT and role guards, applied by default with public routes marked explicitly
+- [x] Rate limits on login, signup and refresh
+- [x] Command to create a real admin user, `npm run admin:create`. It replaces the environment-variable login, which stays in web until F2
 
 **Done when:** signup as `ADMIN` is refused, existing passwords work, and reusing an old refresh token after the grace window revokes the session.
 
