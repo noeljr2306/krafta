@@ -17,7 +17,7 @@ A deliverable is done when its criteria pass and its tests are included.
 - [ ] Baseline migration matching the live schema, then the additive changes
 - [ ] Data conversion scripts that are safe to run twice
 - [ ] Seed that refuses to run in production and covers every booking status
-- [ ] Remove `prisma db push` from builds and `prisma/dev.db` from git
+- [ ] Remove `prisma db push` from builds and `apps/web/prisma/dev.db` from git
 
 **Done when:** migrations and conversion run on a copy of current data, with row counts unchanged and exceptions listed.
 

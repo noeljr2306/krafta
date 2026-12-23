@@ -10,7 +10,7 @@ A full-stack demo application that connects customers with verified local servic
 - UI: **Tailwind CSS v4**
 - Auth: **next-auth** (Credentials provider)
 - ORM: **Prisma** with **PostgreSQL**
-- DB seed + demo data included (see `prisma/seed.ts`)
+- DB seed + demo data included (see `apps/web/prisma/seed.ts`)
 
 ---
 
@@ -21,7 +21,7 @@ A full-stack demo application that connects customers with verified local servic
 - Customer: browse technicians, create bookings, submit reviews
 - Technician: accept/reject bookings, view jobs
 - Admin: view users, verify technicians, basic platform insights
-- Protected routes via `proxy.ts`
+- Protected routes via `apps/web/proxy.ts`
 
 ---
 
@@ -31,9 +31,11 @@ A full-stack demo application that connects customers with verified local servic
 
 - Node.js 20.9+
 - A PostgreSQL database
-- npm (or yarn)
+- npm 7 or later (the repo uses npm workspaces)
 
 ### Install & run
+
+The app is in `apps/web`. Run every command below from the repository root.
 
 1. Clone and install:
 
@@ -43,7 +45,7 @@ cd krafta
 npm install
 ```
 
-2. Create a `.env` file in the project root:
+2. Create `apps/web/.env` (a `.env` in the repository root is not read):
 
 - `krafta_DATABASE_URL`: PostgreSQL connection string
 - `NEXTAUTH_SECRET`: a long random string
@@ -54,7 +56,7 @@ npm install
 3. Create the tables and seed the DB (**seeding deletes all existing data**):
 
 ```bash
-npx prisma db push
+npm run db:push
 npm run db:seed
 ```
 
@@ -70,11 +72,11 @@ Open http://localhost:3000
 
 ## Notes about the database and seeding 🔧
 
-- The project uses **PostgreSQL** (see `prisma/schema.prisma`). There are no migrations yet; the schema is applied with `prisma db push`.
-- `npm run build` also runs `prisma db push` against the configured database.
-- The seed script (`prisma/seed.ts`) replaces all data with demo users, technicians, bookings and reviews. Demo users have hashed passwords. To sign in with a password you know, use the signup page.
+- The project uses **PostgreSQL** (see `apps/web/prisma/schema.prisma`). There are no migrations yet; the schema is applied with `npm run db:push`.
+- `npm run build` also runs `prisma db push` against the configured database. To check a build without that, run `npx next build` in `apps/web`. The build reads the database, so it needs one with the tables created.
+- The seed script (`apps/web/prisma/seed.ts`) replaces all data with demo users, technicians, bookings and reviews. Demo users have hashed passwords. To sign in with a password you know, use the signup page.
 - The seed refuses to run in production or when the database is not on this machine. To override this, set `ALLOW_DESTRUCTIVE_SEED=true` for that one command. Do not put it in `.env`.
-- If `DEFAULT_ADMIN_EMAIL` and `DEFAULT_ADMIN_PASS` are set, they work as an admin login (see `lib/auth.ts`).
+- If `DEFAULT_ADMIN_EMAIL` and `DEFAULT_ADMIN_PASS` are set, they work as an admin login (see `apps/web/lib/auth.ts`).
 
 ---
 
@@ -91,8 +93,10 @@ Open http://localhost:3000
 - `npm run build` — applies the schema to the database, then builds
 - `npm start` — run production server
 - `npm run lint` — run ESLint
+- `npm run typecheck` — run the TypeScript compiler without output
 - `npm test` — run the seed safety tests
 - `npm run prisma:generate` — generate Prisma client
+- `npm run db:push` — apply the Prisma schema to the database
 - `npm run prisma:studio` — opens Prisma Studio
 - `npm run db:seed` — run the seed script (`prisma db seed`)
 
@@ -100,18 +104,20 @@ Open http://localhost:3000
 
 ## Project structure (short)
 
-- `app/` — Next.js App Router pages and server actions
-- `components/` — UI components grouped by feature
-- `lib/` — app utilities (auth, Prisma client)
-- `prisma/` — `schema.prisma` and `seed.ts`
-- `public/` — static assets
+- `apps/web/` — the Next.js app, an npm workspace named `web`
+  - `app/` — Next.js App Router pages and server actions
+  - `components/` — UI components grouped by feature
+  - `lib/` — app utilities (auth, Prisma client)
+  - `prisma/` — `schema.prisma` and `seed.ts`
+  - `public/` — static assets
+- `docs/` — product, architecture and build plan
 
 ---
 
 ## Development tips 💡
 
-- Use `npx prisma studio` to inspect and edit data in the DB during development.
-- If you change the Prisma schema, run `npx prisma db push`.
+- Use `npm run prisma:studio` to inspect and edit data in the DB during development.
+- If you change the Prisma schema, run `npm run db:push`.
 - When testing credentials sign-in, use the signup UI or set a known `hashedPassword` on a seed user.
 
 ---

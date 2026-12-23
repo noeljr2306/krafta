@@ -1,6 +1,6 @@
 # Known issues in the current app
 
-Do not copy this behaviour into the API. **Fixed by** refers to the [backend](backend/deliverables.md) (B) and [frontend](frontend/deliverables.md) (F) deliverables.
+Do not copy this behaviour into the API. **Fixed by** refers to the [backend](backend/deliverables.md) (B) and [frontend](frontend/deliverables.md) (F) deliverables. Paths are relative to `apps/web`.
 
 ## Security
 

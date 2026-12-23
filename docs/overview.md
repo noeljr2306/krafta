@@ -32,6 +32,8 @@ No real money moves. "Paying" only updates the booking row. The target flow is i
 
 ## Current code map
 
+Paths are relative to `apps/web`.
+
 | Path | Purpose |
 |---|---|
 | `app/page.tsx`, `components/landing/` | Landing page |

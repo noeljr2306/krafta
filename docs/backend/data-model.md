@@ -1,6 +1,6 @@
 # Data model and booking rules
 
-Starting point: `prisma/schema.prisma`. Changes are additive until phase 4 of the [migration plan](../migration-plan.md).
+Starting point: `apps/web/prisma/schema.prisma`. Changes are additive until phase 4 of the [migration plan](../migration-plan.md).
 
 ## Schema changes
 
