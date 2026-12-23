@@ -1,5 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 
+import { databaseUrl } from "./database-url";
+
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
@@ -7,8 +9,7 @@ const globalForPrisma = globalThis as unknown as {
 export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
-    // The schema belongs to the API, which names this variable DATABASE_URL.
-    datasourceUrl: process.env.krafta_DATABASE_URL,
+    datasourceUrl: databaseUrl(),
     log:
       process.env.NODE_ENV === "development"
         ? ["query", "error", "warn"]
