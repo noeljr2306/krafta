@@ -1,8 +1,10 @@
 import { PrismaClient, Role, BookingStatus } from "@prisma/client";
 import { hashSync } from "bcryptjs";
 import 'dotenv/config'
+import { assertSeedAllowed } from "./seed-guard";
 
-const prisma = new PrismaClient();
+// Must run before anything touches the database: the seed deletes all data.
+const prisma = new PrismaClient({ datasourceUrl: assertSeedAllowed(process.env) });
 
 async function main() {
   console.log("🌱 Seeding KRAFTA demo data...");

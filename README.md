@@ -73,6 +73,7 @@ Open http://localhost:3000
 - The project uses **PostgreSQL** (see `prisma/schema.prisma`). There are no migrations yet; the schema is applied with `prisma db push`.
 - `npm run build` also runs `prisma db push` against the configured database.
 - The seed script (`prisma/seed.ts`) replaces all data with demo users, technicians, bookings and reviews. Demo users have hashed passwords. To sign in with a password you know, use the signup page.
+- The seed refuses to run in production or when the database is not on this machine. To override this, set `ALLOW_DESTRUCTIVE_SEED=true` for that one command. Do not put it in `.env`.
 - If `DEFAULT_ADMIN_EMAIL` and `DEFAULT_ADMIN_PASS` are set, they work as an admin login (see `lib/auth.ts`).
 
 ---
@@ -90,6 +91,7 @@ Open http://localhost:3000
 - `npm run build` — applies the schema to the database, then builds
 - `npm start` — run production server
 - `npm run lint` — run ESLint
+- `npm test` — run the seed safety tests
 - `npm run prisma:generate` — generate Prisma client
 - `npm run prisma:studio` — opens Prisma Studio
 - `npm run db:seed` — run the seed script (`prisma db seed`)

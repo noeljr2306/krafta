@@ -45,7 +45,9 @@ S1 is fixed in the current app (`fix/signup-validation`). B3 must keep the same 
 | # | Issue | Where | Fixed by |
 |---|---|---|---|
 | O1 | Every build runs `prisma db push`, changing the schema without migrations. | `package.json` | B2 |
-| O2 | Seeding deletes all data, with no protection against running on production. | `prisma/seed.ts:11` | B2 |
+| O2 | Seeding deletes all data, with no protection against running on production. | `prisma/seed.ts` | Fixed; B2 |
 | O3 | `prisma/dev.db` is committed, although the app uses Postgres. | `prisma/dev.db` | B2 |
-| O4 | No tests or CI. | - | B11, F9 |
-| O5 | `dotenv` is used by the seed but is not a declared dependency. | `prisma/seed.ts:3` | B2 |
+| O4 | No CI, and no tests except for the seed guard. | - | B11, F9 |
+| O5 | `dotenv` is used by the seed but is not a declared dependency. | `prisma/seed.ts` | Fixed; B2 |
+
+O2 and O5 are fixed in the current app (`prisma/seed-guard.ts`). The new seed in B2 must keep the same guard.
