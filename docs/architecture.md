@@ -39,6 +39,7 @@ Mobile should be a separate Expo app. It can share the API client and types, not
 | Database | Keep Postgres and Prisma, using migrations | Preserves existing data |
 | Background work | `@nestjs/schedule` with conditional updates | Safe on several instances without adding Redis |
 | Payments | `PaymentProvider` interface, simulated first | A real provider is added without changing bookings |
+| Logs | JSON through `nestjs-pino`, with a request ID and no headers, bodies or query strings | Requests can be traced without storing credentials |
 | Files | Private S3-compatible bucket, short-lived signed URLs | IDs are sensitive and do not belong in the database |
 | Money | Integer whole naira | Matches existing data. Provider adapters convert to kobo |
 | Dates | UTC ISO 8601 in the API | Clients convert to local time |

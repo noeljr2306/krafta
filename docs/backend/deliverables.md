@@ -5,11 +5,11 @@ NestJS API in `apps/api`. Endpoints: [api-contract.md](api-contract.md). Rules: 
 A deliverable is done when its criteria pass and its tests are included.
 
 ## B1. Foundation
-- [ ] Nest app in strict TypeScript, with environment variables validated at startup
-- [ ] Prisma module, structured logs with request IDs, no passwords or tokens in logs
-- [ ] Global validation that rejects unknown fields, and the shared error format
-- [ ] Swagger at `/docs`, OpenAPI JSON export, `GET /v1/health`
-- [ ] `docker compose` file for local Postgres and an S3-compatible store
+- [x] Nest app in strict TypeScript, with environment variables validated at startup
+- [x] Prisma module, structured logs with request IDs, no passwords or tokens in logs
+- [x] Global validation that rejects unknown fields, and the shared error format
+- [x] Swagger at `/docs`, OpenAPI JSON export, `GET /v1/health`
+- [x] `docker compose` file for local Postgres and an S3-compatible store
 
 **Done when:** a clean clone boots with documented commands, and a missing variable stops startup with a clear message.
 

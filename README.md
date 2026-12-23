@@ -1,6 +1,6 @@
 # KRAFTA
 
-A full-stack demo application that connects customers with verified local service providers (electricians, plumbers, cleaners, etc.). This README covers the current codebase. The planned split into a NestJS API and a Next.js web app is described in [docs/](docs/migration-plan.md).
+A full-stack demo application that connects customers with verified local service providers (electricians, plumbers, cleaners, etc.). This README covers the current web app. The new API has [its own README](apps/api/README.md). The planned split into a NestJS API and a Next.js web app is described in [docs/](docs/migration-plan.md).
 
 ---
 
@@ -92,9 +92,11 @@ Open http://localhost:3000
 - `npm run dev` — start dev server
 - `npm run build` — applies the schema to the database, then builds
 - `npm start` — run production server
-- `npm run lint` — run ESLint
-- `npm run typecheck` — run the TypeScript compiler without output
-- `npm test` — run the seed safety tests
+- `npm run lint` — run ESLint in every workspace
+- `npm run typecheck` — run the TypeScript compiler without output in every workspace
+- `npm test` — run all tests. The API tests need `npm run services:up`; for the web tests alone use `npm test -w web`
+- `npm run dev:api` — start the API
+- `npm run services:up` / `services:down` — start or stop the API's local Postgres and file store
 - `npm run prisma:generate` — generate Prisma client
 - `npm run db:push` — apply the Prisma schema to the database
 - `npm run prisma:studio` — opens Prisma Studio
@@ -110,6 +112,8 @@ Open http://localhost:3000
   - `lib/` — app utilities (auth, Prisma client)
   - `prisma/` — `schema.prisma` and `seed.ts`
   - `public/` — static assets
+- `apps/api/` — the NestJS API, a workspace named `api`
+- `docker-compose.yml` — local services for the API
 - `docs/` — product, architecture and build plan
 
 ---

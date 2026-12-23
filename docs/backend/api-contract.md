@@ -22,8 +22,15 @@ Base path `/v1`. This is the design. Once B1 ships, the generated OpenAPI docume
 | 403 | `FORBIDDEN`, `ACCOUNT_DEACTIVATED` |
 | 404 | `NOT_FOUND` |
 | 409 | `EMAIL_TAKEN`, `INVALID_TRANSITION`, `ALREADY_REVIEWED`, `TECHNICIAN_UNAVAILABLE`, `PROFILE_INCOMPLETE`, `FUNDS_HELD` |
+| 413 | `PAYLOAD_TOO_LARGE` |
 | 429 | `RATE_LIMITED` |
+| 500 | `INTERNAL_ERROR` |
 | 502 | `PAYMENT_PROVIDER_ERROR` |
+| 503 | `SERVICE_UNAVAILABLE` |
+
+For `VALIDATION_FAILED`, `details.fields` maps each invalid field to its messages, for example `{ "address.city": ["city must be a string"] }`.
+
+`requestId` is also sent as the `X-Request-Id` response header. A client may send its own (letters, digits, `_` and `-`, up to 64 characters).
 
 ## Auth
 
@@ -96,7 +103,7 @@ A booking includes `allowedActions` for the caller, for example `["pay", "cancel
 
 ## Health
 
-`GET /health` (Public) checks the database.
+`GET /health` (Public) checks the database. It returns `{ "status": "ok" }`, or 503 `SERVICE_UNAVAILABLE` when the database cannot be reached.
 
 ## Mapping from the current app
 
