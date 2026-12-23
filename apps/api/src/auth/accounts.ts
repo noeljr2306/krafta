@@ -7,7 +7,10 @@ import { hashPassword } from "./passwords.js";
 /** Older accounts can have capitals in their email, and two can differ only by case. */
 export async function findUsersByEmail(prisma: PrismaClient, email: string): Promise<User[]> {
   // Not Prisma's case-insensitive filter: it uses ILIKE, where % and _ in an email are wildcards.
-  const rows = await prisma.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE lower(email) = lower(${email})`;
+  // The input is lowercased here, as for the login limit. Postgres also turns "İ" into "i", which would
+  // let one account be reached by spellings that are counted separately.
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "User" WHERE lower(email) = ${email.toLowerCase()} OR email = ${email}`;
   return rows.length === 0 ? [] : prisma.user.findMany({ where: { id: { in: rows.map(({ id }) => id) } } });
 }
 

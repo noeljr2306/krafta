@@ -98,6 +98,15 @@ describe("signup, login and me", () => {
     assert.equal((await login("a\u0000b", PASSWORD)).status, 400);
   });
 
+  it("does not reach an account through a letter that only Postgres lowercases to it", async () => {
+    await signUp(test, "victim@example.com");
+    assert.equal((await login("v\u0130ctim@example.com", PASSWORD)).status, 401);
+    // An old account that really is spelled that way can still log in.
+    const hashedPassword = await bcrypt.hash(PASSWORD, 4);
+    const { id } = await prisma.user.create({ data: { email: "\u0130lk@example.com", hashedPassword } });
+    assert.equal((await login("\u0130lk@example.com", PASSWORD)).body.user.id, id);
+  });
+
   it("needs the exact email when two accounts differ only by case", async () => {
     const hashedPassword = await bcrypt.hash(PASSWORD, 4);
     const [first] = await Promise.all(
