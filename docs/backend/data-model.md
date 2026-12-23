@@ -22,6 +22,7 @@ Indexes: `Booking(customerId, status)`, `Booking(technicianId, status)`, `Bookin
 Run by `npm run db:convert`; see [live-database.md](live-database.md) for when to apply each step.
 
 - `isVerified = true` becomes `APPROVED`, even if `applicationStatus` is `PENDING`, as in the old seed data. If it is `REJECTED`, the row is listed for manual review: the old app never writes that, so the API must have rejected them.
+- `APPROVED` profiles that are not verified become `PENDING` and are listed for manual review. The old app never writes that, and approval would make them public.
 - `PENDING` profiles with a blank bio or city become `DRAFT`, so their owners can finish them. Blank `REJECTED` ones keep that decision and are listed for manual review.
 - Emails become lowercase. Accounts that would clash are listed and left unchanged.
 - `ESCROW` was the default payment method, so it is cleared on bookings that were never paid.

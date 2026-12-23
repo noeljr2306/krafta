@@ -40,7 +40,8 @@ INSERT INTO "User" ("id", "email", "role", "updatedAt") VALUES
   ('u_waiting', 'waiting@example.com', 'PROFESSIONAL', now()),
   ('u_rejected', 'rejected@example.com', 'PROFESSIONAL', now()),
   ('u_conflict', 'conflict@example.com', 'PROFESSIONAL', now()),
-  ('u_blank_rejected', 'blank_rejected@example.com', 'PROFESSIONAL', now());
+  ('u_blank_rejected', 'blank_rejected@example.com', 'PROFESSIONAL', now()),
+  ('u_unverified', 'unverified@example.com', 'PROFESSIONAL', now());
 
 INSERT INTO "Technician" ("id", "userId", "title", "bio", "skills", "categories", "city", "area", "isVerified", "applicationStatus", "updatedAt") VALUES
   ('verified', 'u_verified', 't', 'bio', 'Wiring, Repairs,,Wiring', 'Electrical', 'Lagos', 'a', true, 'PENDING', now()),
@@ -49,7 +50,8 @@ INSERT INTO "Technician" ("id", "userId", "title", "bio", "skills", "categories"
   ('waiting', 'u_waiting', 't', 'bio', 'x', 'y', 'Lagos', 'a', false, 'PENDING', now()),
   ('rejected', 'u_rejected', 't', 'bio', 'x', 'y', 'Lagos', 'a', false, 'REJECTED', now()),
   ('conflict', 'u_conflict', 't', 'bio', 'x', 'y', 'Lagos', 'a', true, 'REJECTED', now()),
-  ('blank_rejected', 'u_blank_rejected', 't', '', '', '', '', '', false, 'REJECTED', now());
+  ('blank_rejected', 'u_blank_rejected', 't', '', '', '', '', '', false, 'REJECTED', now()),
+  ('unverified', 'u_unverified', 't', 'bio', 'x', 'y', 'Lagos', 'a', false, 'APPROVED', now());
 
 INSERT INTO "Booking" ("id", "customerId", "technicianId", "description", "address", "status", "paymentMethod", "escrowStatus", "priceQuoted", "escrowDeadline", "completedAt", "updatedAt") VALUES
   ('pending', 'customer', 'verified', 'd', 'a', 'PENDING', 'ESCROW', 'NONE', NULL, NULL, NULL, now()),
@@ -127,11 +129,12 @@ describe("migrating and converting an old database", () => {
     assert.deepEqual({ ...after, ledgerEntries: 0 }, before);
     assert.deepEqual(
       { users: after.users, technicians: after.technicians, bookings: after.bookings, reviews: after.reviews },
-      { users: 11, technicians: 7, bookings: 12, reviews: 1 },
+      { users: 12, technicians: 8, bookings: 12, reviews: 1 },
     );
     assert.deepEqual(exceptions, [
       "Technician blank_rejected: REJECTED with a blank profile, status left unchanged",
       "Technician conflict: verified but REJECTED, status left unchanged",
+      "Technician unverified: APPROVED but not verified, set to PENDING",
       "Users clash1, clash2: same email apart from capitals, left unchanged",
       "Booking cash_released: cash booking is COMPLETED with escrow RELEASED",
       "Booking completed_unknown: COMPLETED as escrow, but nothing shows that money was held",
@@ -146,6 +149,7 @@ describe("migrating and converting an old database", () => {
       conflict: "REJECTED",
       null_status: "PENDING",
       rejected: "REJECTED",
+      unverified: "PENDING",
       verified: "APPROVED",
       waiting: "PENDING",
     });

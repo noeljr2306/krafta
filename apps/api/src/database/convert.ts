@@ -118,13 +118,18 @@ async function convertTechnicians(tx: Tx, log: Log, apply: boolean): Promise<voi
     } else if (row.isVerified && row.applicationStatus !== "APPROVED") {
       data.applicationStatus = "APPROVED";
       count(log, "technicians set to APPROVED");
+    } else if (!row.isVerified && row.applicationStatus === "APPROVED") {
+      // The old app never writes this. Approval makes a profile public, so an admin must confirm it.
+      data.applicationStatus = "PENDING";
+      count(log, "technicians set to PENDING");
+      log.exceptions.push(`Technician ${row.id}: APPROVED but not verified, set to PENDING`);
     } else if (!row.isVerified && row.applicationStatus !== "DRAFT" && (!row.bio.trim() || !row.city.trim())) {
       if (row.applicationStatus === "PENDING") {
         data.applicationStatus = "DRAFT";
         count(log, "technicians set to DRAFT");
       } else {
-        // An admin decided this, so it is not undone here.
-        log.exceptions.push(`Technician ${row.id}: ${row.applicationStatus} with a blank profile, status left unchanged`);
+        // An admin rejected them, so that is not undone here.
+        log.exceptions.push(`Technician ${row.id}: REJECTED with a blank profile, status left unchanged`);
       }
     }
 
