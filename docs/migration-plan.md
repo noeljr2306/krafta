@@ -2,11 +2,11 @@
 
 The current app keeps working throughout. Each area's writes switch to the API in one step, so two sets of business rules never run at once.
 
-To build the whole backend before switching anything over, follow [backend/sessions.md](backend/sessions.md). The phases below then describe the switch.
+To build the whole backend before switching anything over, follow [backend/sessions.md](backend/sessions.md). The phases below then describe the switch, which [frontend/sessions.md](frontend/sessions.md) splits into sessions.
 
 Deliverables: [backend](backend/deliverables.md) (B), [frontend](frontend/deliverables.md) (F).
 
-## Phase 1: Foundation (F1, B1, B2)
+## Phase 1: Foundation (F1, F3, B1, B2)
 - Move the app to `apps/web` unchanged and create `apps/api`.
 - Move the Prisma schema to `apps/api/prisma`. Until F8, web generates its Prisma client from that same file.
 - **Remove `prisma db push` from the web build in the same change that adds migrations.** Otherwise a web deploy could alter or drop what the API created.
@@ -14,15 +14,16 @@ Deliverables: [backend](backend/deliverables.md) (B), [frontend](frontend/delive
 
 **Exit:** both apps run locally, the old app behaves as before, and migrations are the only way the schema changes.
 
-## Phase 2: Identity (B3, B4, B5, F2)
+## Phase 2: Identity (B3, B4, B5, F2, F4)
 - Switch signup, login and sessions to the API. All users sign in again once.
 - Keep a small `getSession()` helper in web that returns the old session shape from the new cookie, so remaining server actions still work.
 - Ship the onboarding part of F6 and the verification part of F7 (with their B9 endpoints) here. New professionals start as `DRAFT` and need a way to submit; admins need the new ID viewer.
+- Ship the public pages (F4) here too. The old technician pages read columns the API no longer updates.
 - Copy base64 IDs to the bucket, verify them, then clear the column.
 
 **Exit:** a new professional can sign up, complete a profile, be approved and appear in search.
 
-## Phase 3: Core flow (B6, B7, B8, F3–F6)
+## Phase 3: Core flow (B6, B7, B8, F5, F6)
 - Switch all booking, payment and review writes together, since they share the state machine.
 - Include the dispute parts of B9 and F7. Leaving dispute resolution on the old action would bypass the ledger.
 - Backfill the ledger for existing escrow bookings first.

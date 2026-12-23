@@ -41,9 +41,9 @@ S3 (fake liveness check) is web-only. F-1 to F-5, F-7 and F-9 also need web chan
 
 ## Session 1: Monorepo move
 
-> Read `docs/architecture.md` and phase 1 of `docs/migration-plan.md`. Set up npm workspaces and move the current app to `apps/web` with `git mv` and no behaviour changes. Keep Prisma working from there for now. Update scripts, paths, README and docs, and list the hosting settings I must change by hand, such as the Vercel root directory.
+> Read `docs/architecture.md` and phase 1 of `docs/migration-plan.md`. Set up npm workspaces and move the current app to `apps/web` with `git mv` and no behaviour changes. Keep Prisma working from there for now. Fix the ESLint config, which currently fails to load `eslint-config-next/typescript`. Update scripts, paths, README and docs, and list the hosting settings I must change by hand, such as the Vercel root directory.
 
-**Done when:** `apps/web` type checks, builds with `next build`, and runs as before.
+**Done when:** `apps/web` lints, type checks, builds with `next build`, and runs as before.
 
 ## Session 2: API foundation (B1)
 
@@ -89,7 +89,7 @@ S3 (fake liveness check) is web-only. F-1 to F-5, F-7 and F-9 also need web chan
 
 ## Session 9: Disputes and auto-release (B6 and B7, rest)
 
-> Read B6 and B7 in `docs/backend/deliverables.md` and `docs/backend/data-model.md`. Build dispute, admin resolution, the auto-release job, and the overdue escrow list. Add a check that reports any booking whose ledger does not match its escrow status. Write the ledger backfill for existing bookings with a dry-run mode. Complete the table-driven test for every status, action and role.
+> Read B6 and B7 in `docs/backend/deliverables.md` and `docs/backend/data-model.md`. Build dispute, admin resolution, the auto-release job with an environment setting that turns it on (off by default), and the overdue escrow list. Add a check that reports any booking whose ledger does not match its escrow status. Write the ledger backfill for existing bookings with a dry-run mode. Complete the table-driven test for every status, action and role.
 
 **Tests must cover:** two copies of the job running together, release, dispute and the job competing for one booking, and resolving a booking that is not disputed. B6 and B7 should be fully ticked.
 
@@ -119,6 +119,6 @@ S3 (fake liveness check) is web-only. F-1 to F-5, F-7 and F-9 also need web chan
 
 ## After session 13
 
-The backend is complete, but the live site still uses the old code. Switching over follows phases 2 to 4 of [../migration-plan.md](../migration-plan.md) with frontend deliverables F2 to F9. The live data scripts from sessions 3, 6 and 9 run then, after a backup.
+The backend is complete, but the live site still uses the old code. Switching over follows phases 2 to 4 of [../migration-plan.md](../migration-plan.md) using the [frontend sessions](../frontend/sessions.md). The live data scripts from sessions 3, 6 and 9 run then, after a backup.
 
 Until each area is switched, do not connect real users to the API and the old app at the same time. Both would change the same bookings under different rules.
