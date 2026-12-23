@@ -10,8 +10,13 @@ import { parseEnv } from "./config/env.js";
 import { createOpenApiDocument } from "./openapi.js";
 import { setupApp } from "./setup-app.js";
 
-// Building the document never queries the database, so this URL is only a placeholder.
-const env = parseEnv({ NODE_ENV: "production", LOG_LEVEL: "error", DATABASE_URL: "postgresql://localhost/unused" });
+// Building the document never queries the database or signs a token, so these are only placeholders.
+const env = parseEnv({
+  NODE_ENV: "production",
+  LOG_LEVEL: "error",
+  DATABASE_URL: "postgresql://localhost/unused",
+  JWT_SECRET: "unused".repeat(6),
+});
 const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(env), { logger: ["error"] });
 await setupApp(app);
 

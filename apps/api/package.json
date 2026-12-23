@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20.12"
+    "node": "^20.19 || ^22.12 || >=24"
   },
   "scripts": {
     "dev": "tsc-watch -p tsconfig.build.json --onSuccess \"node dist/main.js\"",
@@ -20,14 +20,18 @@
     "prisma:studio": "prisma studio",
     "db:migrate": "prisma migrate deploy",
     "db:convert": "npm run build && node dist/convert-data.js",
+    "admin:create": "npm run build && node dist/create-admin.js",
     "db:seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.6",
     "@nestjs/core": "^12.7.6",
+    "@nestjs/jwt": "^12.0.6",
     "@nestjs/platform-express": "^12.7.6",
     "@nestjs/swagger": "^12.2.0",
+    "@nestjs/throttler": "^6.8.0",
     "@prisma/client": "^6.19.1",
+    "bcryptjs": "^2.4.3",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "dotenv": "^16.6.1",
@@ -44,7 +48,6 @@
     "@types/express": "^5.0.0",
     "@types/node": "^20",
     "@types/supertest": "^7.2.1",
-    "bcryptjs": "^2.4.3",
     "eslint": "^9",
     "pino-pretty": "^13.2.0",
     "prisma": "^6.19.1",

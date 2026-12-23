@@ -58,6 +58,8 @@ function sendError(res: Response, error: ApiException, requestId: string): void 
   const body: ErrorResponse = {
     error: { code: error.code, message: error.message, details: error.details, requestId },
   };
+  const { retryAfterSeconds } = error.details;
+  if (typeof retryAfterSeconds === "number") res.setHeader("Retry-After", retryAfterSeconds);
   res.status(error.getStatus()).json(body);
 }
 

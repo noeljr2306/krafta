@@ -6,6 +6,7 @@ import { Type } from "class-transformer";
 import { IsInt, IsString, ValidateNested } from "class-validator";
 import request from "supertest";
 
+import { Public } from "../src/auth/decorators.js";
 import { ApiException } from "../src/errors/api-exception.js";
 import { createTestApp, type TestApp } from "./support/test-app.js";
 
@@ -23,6 +24,7 @@ class ProbeDto {
   address!: AddressDto;
 }
 
+@Public()
 @Controller("probe")
 class ProbeController {
   private readonly logger = new Logger(ProbeController.name);

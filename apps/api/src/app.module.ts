@@ -2,6 +2,7 @@ import { type DynamicModule, Module } from "@nestjs/common";
 import { LoggerModule } from "nestjs-pino";
 import type { DestinationStream } from "pino";
 
+import { AuthModule } from "./auth/auth.module.js";
 import { ConfigModule } from "./config/config.module.js";
 import type { Env } from "./config/env.js";
 import { HealthModule } from "./health/health.module.js";
@@ -18,6 +19,7 @@ export class AppModule {
         ConfigModule.forRoot(env),
         LoggerModule.forRoot(loggerOptions(env, logDestination)),
         PrismaModule,
+        AuthModule,
         HealthModule,
       ],
     };

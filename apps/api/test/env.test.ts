@@ -9,34 +9,50 @@ import { describe, it } from "node:test";
 import { InvalidEnvError, parseEnv } from "../src/config/env.js";
 
 const DATABASE_URL = "postgresql://user:hunter2@localhost/db";
+const JWT_SECRET = "hunter2-hunter2-hunter2-hunter2-hunter2";
+const REQUIRED = { DATABASE_URL, JWT_SECRET };
 
 describe("parseEnv", () => {
   it("applies defaults and converts the port", () => {
-    assert.deepEqual({ ...parseEnv({ DATABASE_URL }) }, {
+    assert.deepEqual({ ...parseEnv(REQUIRED) }, {
       NODE_ENV: "development",
       PORT: 4000,
       LOG_LEVEL: "info",
       DATABASE_URL,
+      JWT_SECRET,
+      TRUST_PROXY: 0,
     });
-    assert.equal(parseEnv({ DATABASE_URL, PORT: "8080" }).PORT, 8080);
+    assert.equal(parseEnv({ ...REQUIRED, PORT: "8080" }).PORT, 8080);
   });
 
   it("names a missing or empty variable", () => {
     const expected = { message: "Invalid environment variables:\n  - DATABASE_URL is required" };
-    assert.throws(() => parseEnv({}), expected);
-    assert.throws(() => parseEnv({ DATABASE_URL: "" }), expected);
+    assert.throws(() => parseEnv({ JWT_SECRET }), expected);
+    assert.throws(() => parseEnv({ JWT_SECRET, DATABASE_URL: "" }), expected);
   });
 
   it("reports every invalid variable without printing values", () => {
     assert.throws(
-      () => parseEnv({ DATABASE_URL: "mysql://user:hunter2@localhost/db", PORT: "abc", NODE_ENV: "staging" }),
+      () =>
+        parseEnv({
+          DATABASE_URL: "mysql://user:hunter2@localhost/db",
+          JWT_SECRET: "hunter2",
+          PORT: "abc",
+          NODE_ENV: "staging",
+        }),
       (error) => {
         assert.ok(error instanceof InvalidEnvError);
-        assert.equal(error.problems.length, 3);
+        assert.equal(error.problems.length, 4);
         assert.doesNotMatch(error.message, /hunter2/);
         return true;
       },
     );
+  });
+
+  it("refuses the public example secret in production only", () => {
+    const example = { DATABASE_URL, JWT_SECRET: "local-development-secret-do-not-deploy" };
+    assert.ok(parseEnv(example));
+    assert.throws(() => parseEnv({ ...example, NODE_ENV: "production" }), /JWT_SECRET must not be the example/);
   });
 });
 

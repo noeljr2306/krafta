@@ -1,6 +1,7 @@
 import { Controller, Get, Logger } from "@nestjs/common";
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiServiceUnavailableResponse, ApiTags } from "@nestjs/swagger";
 
+import { Public } from "../auth/decorators.js";
 import { ApiException } from "../errors/api-exception.js";
 import { ErrorResponse } from "../errors/error-response.dto.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -20,6 +21,7 @@ export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get()
+  @Public()
   @ApiOperation({ summary: "Check that the API can reach its database" })
   @ApiOkResponse({ type: HealthResponse })
   @ApiServiceUnavailableResponse({ type: ErrorResponse })
