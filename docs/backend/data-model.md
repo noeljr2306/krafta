@@ -22,12 +22,12 @@ Indexes: `Booking(customerId, status)`, `Booking(technicianId, status)`, `Bookin
 Run by `npm run db:convert`; see [live-database.md](live-database.md) for when to apply each step.
 
 - `isVerified = true` becomes `APPROVED`, even if `applicationStatus` is `PENDING`, as in the old seed data. If it is `REJECTED`, the row is listed for manual review: the old app never writes that, so the API must have rejected them.
-- Unverified profiles with a blank bio or city become `DRAFT`, so their owners can finish them.
+- `PENDING` profiles with a blank bio or city become `DRAFT`, so their owners can finish them. Blank `REJECTED` ones keep that decision and are listed for manual review.
 - Emails become lowercase. Accounts that would clash are listed and left unchanged.
 - `ESCROW` was the default payment method, so it is cleared on bookings that were never paid.
 - `PAID` and `DISPUTED` bookings get a `HOLD` entry. Released bookings get `HOLD` and `RELEASE`; refunded ones get `HOLD` and `REFUND`. These entries have the provider `legacy`.
 - `PAID` bookings with escrow `NONE` become `HELD`.
-- Listed for manual review, with no ledger entries: rows without a price, `COMPLETED` escrow bookings with escrow `NONE`, and rows whose status and escrow contradict each other.
+- Listed for manual review, with no ledger entries: rows without a price, `COMPLETED` escrow bookings with escrow `NONE`, released or refunded bookings with no `escrowDeadline` or `HOLD` entry (the old app sets it on every payment, but could settle an unpaid booking), and rows whose status and escrow contradict each other.
 - Existing `PAID` bookings have no `workDoneAt`, so they are not auto-released until the professional marks the work done.
 
 ## Booking state machine

@@ -119,8 +119,13 @@ async function convertTechnicians(tx: Tx, log: Log, apply: boolean): Promise<voi
       data.applicationStatus = "APPROVED";
       count(log, "technicians set to APPROVED");
     } else if (!row.isVerified && row.applicationStatus !== "DRAFT" && (!row.bio.trim() || !row.city.trim())) {
-      data.applicationStatus = "DRAFT";
-      count(log, "technicians set to DRAFT");
+      if (row.applicationStatus === "PENDING") {
+        data.applicationStatus = "DRAFT";
+        count(log, "technicians set to DRAFT");
+      } else {
+        // An admin decided this, so it is not undone here.
+        log.exceptions.push(`Technician ${row.id}: ${row.applicationStatus} with a blank profile, status left unchanged`);
+      }
     }
 
     const skills = splitList(row.skills);
@@ -186,7 +191,8 @@ async function convertBookings(tx: Tx, log: Log, apply: boolean): Promise<void> 
   });
 
   for (const booking of bookings) {
-    const expected = expectedLedger(booking);
+    const existing = new Set(booking.ledgerEntries.map(({ type }) => type));
+    const expected = expectedLedger(booking, existing.has("HOLD"));
     if (typeof expected === "string") {
       log.exceptions.push(`Booking ${booking.id}: ${expected}`);
       continue;
@@ -197,7 +203,6 @@ async function convertBookings(tx: Tx, log: Log, apply: boolean): Promise<void> 
       }
       count(log, "PAID bookings set to HELD");
     }
-    const existing = new Set(booking.ledgerEntries.map(({ type }) => type));
     const missing = expected.filter(({ type }) => !existing.has(type));
     if (missing.length === 0) continue;
     if (apply) await tx.ledgerEntry.createMany({ data: missing });
@@ -207,7 +212,7 @@ async function convertBookings(tx: Tx, log: Log, apply: boolean): Promise<void> 
 }
 
 /** The ledger entries a booking should have, or the reason it needs a manual check. */
-function expectedLedger(booking: Booking): Prisma.LedgerEntryCreateManyInput[] | string {
+function expectedLedger(booking: Booking, hasHold: boolean): Prisma.LedgerEntryCreateManyInput[] | string {
   const { status, escrowStatus, paymentMethod, priceQuoted } = booking;
   if (paymentMethod === "CASH") {
     return escrowStatus === "NONE" && status === "COMPLETED" ? [] : `cash booking is ${status} with escrow ${escrowStatus}`;
@@ -226,6 +231,9 @@ function expectedLedger(booking: Booking): Prisma.LedgerEntryCreateManyInput[] |
     return `status ${status} does not match escrow ${escrowStatus}`;
   }
 
+  // The old app sets the deadline on every payment, but could also "resolve" an unpaid booking.
+  // The API can settle without a deadline, but then it has recorded the HOLD.
+  if (settlement && !booking.escrowDeadline && !hasHold) return `${escrowStatus}, but nothing shows that it was paid`;
   if (priceQuoted === null || priceQuoted <= 0) return `${status} without a price`;
 
   const base = { bookingId: booking.id, amount: priceQuoted, provider: "legacy" };

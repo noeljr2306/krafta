@@ -39,7 +39,8 @@ INSERT INTO "User" ("id", "email", "role", "updatedAt") VALUES
   ('u_blank', 'blank@example.com', 'PROFESSIONAL', now()),
   ('u_waiting', 'waiting@example.com', 'PROFESSIONAL', now()),
   ('u_rejected', 'rejected@example.com', 'PROFESSIONAL', now()),
-  ('u_conflict', 'conflict@example.com', 'PROFESSIONAL', now());
+  ('u_conflict', 'conflict@example.com', 'PROFESSIONAL', now()),
+  ('u_blank_rejected', 'blank_rejected@example.com', 'PROFESSIONAL', now());
 
 INSERT INTO "Technician" ("id", "userId", "title", "bio", "skills", "categories", "city", "area", "isVerified", "applicationStatus", "updatedAt") VALUES
   ('verified', 'u_verified', 't', 'bio', 'Wiring, Repairs,,Wiring', 'Electrical', 'Lagos', 'a', true, 'PENDING', now()),
@@ -47,7 +48,8 @@ INSERT INTO "Technician" ("id", "userId", "title", "bio", "skills", "categories"
   ('blank', 'u_blank', 't', ' ', '', '', '', '', false, 'PENDING', now()),
   ('waiting', 'u_waiting', 't', 'bio', 'x', 'y', 'Lagos', 'a', false, 'PENDING', now()),
   ('rejected', 'u_rejected', 't', 'bio', 'x', 'y', 'Lagos', 'a', false, 'REJECTED', now()),
-  ('conflict', 'u_conflict', 't', 'bio', 'x', 'y', 'Lagos', 'a', true, 'REJECTED', now());
+  ('conflict', 'u_conflict', 't', 'bio', 'x', 'y', 'Lagos', 'a', true, 'REJECTED', now()),
+  ('blank_rejected', 'u_blank_rejected', 't', '', '', '', '', '', false, 'REJECTED', now());
 
 INSERT INTO "Booking" ("id", "customerId", "technicianId", "description", "address", "status", "paymentMethod", "escrowStatus", "priceQuoted", "escrowDeadline", "completedAt", "updatedAt") VALUES
   ('pending', 'customer', 'verified', 'd', 'a', 'PENDING', 'ESCROW', 'NONE', NULL, NULL, NULL, now()),
@@ -56,8 +58,9 @@ INSERT INTO "Booking" ("id", "customerId", "technicianId", "description", "addre
   ('paid_none', 'customer', 'verified', 'd', 'a', 'PAID', 'ESCROW', 'NONE', 300, NULL, NULL, now()),
   ('paid_no_price', 'customer', 'verified', 'd', 'a', 'PAID', 'ESCROW', 'HELD', NULL, NULL, NULL, now()),
   ('disputed', 'customer', 'verified', 'd', 'a', 'DISPUTED', 'ESCROW', 'DISPUTED', 400, NULL, NULL, now()),
-  ('released', 'customer', 'verified', 'd', 'a', 'COMPLETED', 'ESCROW', 'RELEASED', 500, NULL, '2026-01-05', now()),
-  ('refunded', 'customer', 'verified', 'd', 'a', 'CANCELLED', 'ESCROW', 'REFUNDED', 600, NULL, '2026-01-06', now()),
+  ('released', 'customer', 'verified', 'd', 'a', 'COMPLETED', 'ESCROW', 'RELEASED', 500, '2026-01-04', '2026-01-05', now()),
+  ('refunded', 'customer', 'verified', 'd', 'a', 'CANCELLED', 'ESCROW', 'REFUNDED', 600, '2026-01-04', '2026-01-06', now()),
+  ('never_paid', 'customer', 'verified', 'd', 'a', 'COMPLETED', 'ESCROW', 'RELEASED', 650, NULL, '2026-01-06', now()),
   ('completed_unknown', 'customer', 'verified', 'd', 'a', 'COMPLETED', 'ESCROW', 'NONE', 700, NULL, NULL, now()),
   ('cash_done', 'customer', 'verified', 'd', 'a', 'COMPLETED', 'CASH', 'NONE', 800, NULL, NULL, now()),
   ('cash_released', 'customer', 'verified', 'd', 'a', 'COMPLETED', 'CASH', 'RELEASED', 900, NULL, NULL, now());
@@ -124,19 +127,22 @@ describe("migrating and converting an old database", () => {
     assert.deepEqual({ ...after, ledgerEntries: 0 }, before);
     assert.deepEqual(
       { users: after.users, technicians: after.technicians, bookings: after.bookings, reviews: after.reviews },
-      { users: 10, technicians: 6, bookings: 11, reviews: 1 },
+      { users: 11, technicians: 7, bookings: 12, reviews: 1 },
     );
     assert.deepEqual(exceptions, [
+      "Technician blank_rejected: REJECTED with a blank profile, status left unchanged",
       "Technician conflict: verified but REJECTED, status left unchanged",
       "Users clash1, clash2: same email apart from capitals, left unchanged",
       "Booking cash_released: cash booking is COMPLETED with escrow RELEASED",
       "Booking completed_unknown: COMPLETED as escrow, but nothing shows that money was held",
+      "Booking never_paid: RELEASED, but nothing shows that it was paid",
       "Booking paid_no_price: PAID without a price",
     ]);
 
     const technicians = await prisma.technician.findMany({ orderBy: { id: "asc" } });
     assert.deepEqual(Object.fromEntries(technicians.map((row) => [row.id, row.applicationStatus])), {
       blank: "DRAFT",
+      blank_rejected: "REJECTED",
       conflict: "REJECTED",
       null_status: "PENDING",
       rejected: "REJECTED",
@@ -177,7 +183,7 @@ describe("migrating and converting an old database", () => {
     const { changes, exceptions } = await convertData(prisma, STEPS, { apply: true });
     assert.deepEqual(changes, {});
     assert.match(exceptions[0] ?? "", /^Step technicians: skipped, already applied on 20/);
-    assert.equal(exceptions.length, 5);
+    assert.equal(exceptions.length, 6);
     assert.deepEqual(await snapshot(prisma), before);
     assert.match(await runPrisma(url, "migrate", "deploy"), /No pending migrations/);
   });
