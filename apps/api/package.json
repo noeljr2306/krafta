@@ -13,7 +13,14 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "tsc -p tsconfig.test.json && node --test \"dist-test/test/*.test.js\"",
-    "openapi:export": "npm run build && node dist/export-openapi.js"
+    "openapi:export": "npm run build && node dist/export-openapi.js",
+    "postinstall": "prisma generate",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:studio": "prisma studio",
+    "db:migrate": "prisma migrate deploy",
+    "db:convert": "npm run build && node dist/convert-data.js",
+    "db:seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.6",
@@ -33,14 +40,17 @@
   "devDependencies": {
     "@eslint/js": "^9.39.2",
     "@nestjs/testing": "^12.7.6",
+    "@types/bcryptjs": "^2.4.6",
     "@types/express": "^5.0.0",
     "@types/node": "^20",
     "@types/supertest": "^7.2.1",
+    "bcryptjs": "^2.4.3",
     "eslint": "^9",
     "pino-pretty": "^13.2.0",
     "prisma": "^6.19.1",
     "supertest": "^7.3.2",
     "tsc-watch": "^7.0.0",
+    "tsx": "^4.21.0",
     "typescript": "^5",
     "typescript-eslint": "^8.49.0"
   }

@@ -15,11 +15,12 @@
     "test": "npm run test --workspaces --if-present --",
     "services:up": "docker compose up -d --wait",
     "services:down": "docker compose down",
-    "prisma:generate": "npm run prisma:generate -w web --",
-    "prisma:migrate": "npm run prisma:migrate -w web --",
-    "prisma:studio": "npm run prisma:studio -w web --",
-    "db:push": "npm run db:push -w web --",
-    "db:seed": "npm run db:seed -w web --",
+    "prisma:generate": "npm run prisma:generate -w api --",
+    "prisma:migrate": "npm run prisma:migrate -w api --",
+    "prisma:studio": "npm run prisma:studio -w api --",
+    "db:migrate": "npm run db:migrate -w api --",
+    "db:convert": "npm run db:convert -w api --",
+    "db:seed": "npm run db:seed -w api --",
     "openapi:export": "npm run openapi:export -w api --"
   }
 }

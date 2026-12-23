@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assertSeedAllowed } from "./seed-guard";
+import { assertSeedAllowed, LOCAL_SEED_PASSWORD, seedPassword } from "../prisma/seed-guard.js";
 
 const LOCAL = "postgresql://user:secret@localhost:5432/krafta";
 const REMOTE = "postgresql://user:secret@db.example.com:5432/krafta";
@@ -13,7 +13,7 @@ for (const url of [
   "postgresql://user:secret@localhost/krafta?host=/var/run/postgresql",
 ]) {
   test(`allows ${url}`, () => {
-    assert.equal(assertSeedAllowed({ krafta_DATABASE_URL: url }), url);
+    assert.equal(assertSeedAllowed({ DATABASE_URL: url }), url);
   });
 }
 
@@ -26,7 +26,7 @@ for (const url of [
 ]) {
   test(`refuses ${url}`, () => {
     assert.throws(
-      () => assertSeedAllowed({ krafta_DATABASE_URL: url }),
+      () => assertSeedAllowed({ DATABASE_URL: url }),
       /is not local/,
     );
   });
@@ -36,7 +36,7 @@ for (const name of ["NODE_ENV", "VERCEL_ENV"]) {
   test(`refuses a local database when ${name} is production`, () => {
     assert.throws(
       () =>
-        assertSeedAllowed({ krafta_DATABASE_URL: LOCAL, [name]: "production" }),
+        assertSeedAllowed({ DATABASE_URL: LOCAL, [name]: "production" }),
       /production environment/,
     );
   });
@@ -44,7 +44,7 @@ for (const name of ["NODE_ENV", "VERCEL_ENV"]) {
 
 test("the override allows a remote database and production", () => {
   const env = {
-    krafta_DATABASE_URL: REMOTE,
+    DATABASE_URL: REMOTE,
     NODE_ENV: "production",
     ALLOW_DESTRUCTIVE_SEED: "true",
   };
@@ -55,7 +55,7 @@ test("only the exact value 'true' overrides", () => {
   for (const value of ["", "false", "0", "1", "TRUE"]) {
     assert.throws(() =>
       assertSeedAllowed({
-        krafta_DATABASE_URL: REMOTE,
+        DATABASE_URL: REMOTE,
         ALLOW_DESTRUCTIVE_SEED: value,
       }),
     );
@@ -67,7 +67,7 @@ test("refuses a missing or invalid URL, even with the override", () => {
     assert.throws(
       () =>
         assertSeedAllowed({
-          krafta_DATABASE_URL: url,
+          DATABASE_URL: url,
           ALLOW_DESTRUCTIVE_SEED: "true",
         }),
       /Seed refused/,
@@ -78,8 +78,15 @@ test("refuses a missing or invalid URL, even with the override", () => {
 test("error messages never contain the password", () => {
   for (const url of [REMOTE, "postgresql://user:secret@bad host/krafta"]) {
     assert.throws(
-      () => assertSeedAllowed({ krafta_DATABASE_URL: url }),
+      () => assertSeedAllowed({ DATABASE_URL: url }),
       (error: Error) => !error.message.includes("secret"),
     );
   }
+});
+
+test("the public demo password is only used on a local database", () => {
+  assert.equal(seedPassword({}, LOCAL), LOCAL_SEED_PASSWORD);
+  assert.throws(() => seedPassword({}, REMOTE), /SEED_PASSWORD/);
+  assert.throws(() => seedPassword({ NODE_ENV: "production" }, LOCAL), /SEED_PASSWORD/);
+  assert.equal(seedPassword({ SEED_PASSWORD: "own" }, REMOTE), "own");
 });

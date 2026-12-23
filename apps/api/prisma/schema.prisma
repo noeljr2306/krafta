@@ -1,10 +1,12 @@
+// The only schema. Until F8 the web app generates its Prisma client from this file too.
+// Change it with `npm run prisma:migrate`, never with `prisma db push`.
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("krafta_DATABASE_URL")
+  url      = env("DATABASE_URL")
 }
 
 model User {
@@ -18,36 +20,53 @@ model User {
   phone          String?
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
+  deactivatedAt  DateTime?
   accounts       Account[]
   bookings       Booking[]   @relation("CustomerBookings")
   reviews        Review[]    @relation("CustomerReviews")
   sessions       Session[]
   technician     Technician?
+
+  refreshSessions   RefreshSession[]
+  cancelledBookings Booking[]        @relation("CancelledBookings")
+  auditLogs         AuditLog[]
 }
 
 model Technician {
-  id                String    @id @default(cuid())
-  userId            String    @unique
+  id                String            @id @default(cuid())
+  userId            String            @unique
   title             String
   bio               String
+  /// Comma-separated. Replaced by skillList; dropped in phase 4.
   skills            String
+  /// Comma-separated. Replaced by categoryList; dropped in phase 4.
   categories        String
+  skillList         String[]          @default([])
+  categoryList      String[]          @default([])
   baseRate          Int?
   hourlyRate        Int?
   city              String
   area              String
   latitude          Float?
   longitude         Float?
-  isVerified        Boolean   @default(false)
-  applicationStatus String?   @default("PENDING")
+  /// Replaced by applicationStatus; dropped in phase 4.
+  isVerified        Boolean           @default(false)
+  applicationStatus ApplicationStatus @default(DRAFT)
+  rejectionReason   String?
+  submittedAt       DateTime?
+  /// Base64 ID document. Replaced by idDocumentKey; dropped in phase 4.
   idDocument        String?
-  averageRating     Float     @default(0)
-  reviewCount       Int       @default(0)
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-  bookings          Booking[] @relation("TechnicianBookings")
-  reviews           Review[]  @relation("TechnicianReviews")
-  user              User      @relation(fields: [userId], references: [id])
+  /// Key of the ID document in the private bucket.
+  idDocumentKey     String?
+  averageRating     Float             @default(0)
+  reviewCount       Int               @default(0)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  bookings          Booking[]         @relation("TechnicianBookings")
+  reviews           Review[]          @relation("TechnicianReviews")
+  user              User              @relation(fields: [userId], references: [id])
+
+  @@index([applicationStatus, city])
 }
 
 model Booking {
@@ -55,14 +74,18 @@ model Booking {
   customerId              String
   technicianId            String
   status                  BookingStatus  @default(PENDING)
-  paymentMethod           PaymentMethod? @default(ESCROW)
+  paymentMethod           PaymentMethod?
   requestedAt             DateTime       @default(now())
   scheduledFor            DateTime?
+  workDoneAt              DateTime?
   completedAt             DateTime?
+  cancelledAt             DateTime?
+  cancelledById           String?
+  cancelReason            String?
   description             String
   address                 String
   priceQuoted             Int?
-  escrowStatus            String?        @default("NONE")
+  escrowStatus            EscrowStatus   @default(NONE)
   escrowTxHash            String?
   escrowDeadline          DateTime?
   disputeReason           String?
@@ -72,7 +95,13 @@ model Booking {
   updatedAt               DateTime       @updatedAt
   customer                User           @relation("CustomerBookings", fields: [customerId], references: [id])
   technician              Technician     @relation("TechnicianBookings", fields: [technicianId], references: [id])
+  cancelledBy             User?          @relation("CancelledBookings", fields: [cancelledById], references: [id])
   review                  Review?
+  ledgerEntries           LedgerEntry[]
+
+  @@index([customerId, status])
+  @@index([technicianId, status])
+  @@index([status, escrowDeadline])
 }
 
 model Review {
@@ -86,6 +115,50 @@ model Review {
   booking      Booking    @relation(fields: [bookingId], references: [id])
   customer     User       @relation("CustomerReviews", fields: [customerId], references: [id])
   technician   Technician @relation("TechnicianReviews", fields: [technicianId], references: [id])
+}
+
+model RefreshSession {
+  id                String    @id @default(cuid())
+  userId            String
+  tokenHash         String    @unique
+  previousTokenHash String?   @unique
+  rotatedAt         DateTime?
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  device            String?
+  createdAt         DateTime  @default(now())
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Money movements, in whole naira. Two partial unique indexes, which Prisma cannot
+/// express, are in the migration: one HOLD per booking, and one RELEASE or REFUND.
+model LedgerEntry {
+  id        String          @id @default(cuid())
+  bookingId String
+  type      LedgerEntryType
+  amount    Int
+  provider  String
+  reference String?
+  createdAt DateTime        @default(now())
+  booking   Booking         @relation(fields: [bookingId], references: [id])
+
+  @@index([bookingId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  /// Null when the system acted, or when the user was deleted.
+  actorId    String?
+  action     String
+  targetType String
+  targetId   String
+  details    Json?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation(fields: [actorId], references: [id])
+
+  @@index([targetType, targetId])
 }
 
 model Account {
@@ -142,4 +215,25 @@ enum BookingStatus {
 enum PaymentMethod {
   ESCROW
   CASH
+}
+
+enum ApplicationStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum EscrowStatus {
+  NONE
+  HELD
+  DISPUTED
+  RELEASED
+  REFUNDED
+}
+
+enum LedgerEntryType {
+  HOLD
+  RELEASE
+  REFUND
 }
