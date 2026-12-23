@@ -64,7 +64,9 @@ End-to-end tests start the real app. Each test file that needs data calls `creat
 - Errors: throw `ApiException` with a code from `src/errors/api-exception.ts`. Unexpected errors reach the client only as `INTERNAL_ERROR`.
 - Access: every route needs an access token. Use `@Public()` to open one, `@Roles("ADMIN")` to limit it, and `@RequireActive()` where a deactivated user must be stopped at once, such as payments. Admin routes always check this. `@CurrentUser()` gives the caller.
 - Rate limits: `src/auth/rate-limiter.ts`. Behind a reverse proxy, set `TRUST_PROXY` to the number of proxies, or every client shares one address.
-- Request bodies: a DTO class with `class-validator`. Unknown fields are rejected.
+- Request bodies: a DTO class with `class-validator`. Unknown fields are rejected. Use `@Text()` for text and `@MayBeOmitted()` for optional fields that must not be null, both in `src/validation/text.ts`.
+- Lists: extend `PageQueryDto` and use the cursor helpers in `src/pagination`.
+- Public technician data: only through `DirectoryService`, which decides who is visible and which columns are read.
 - Logs: JSON (readable in development) with the request ID, which is also in the `X-Request-Id` response header. Headers, bodies and query strings are not logged, and common secret fields are redacted. Do not put secrets in log messages.
 
 ## Database

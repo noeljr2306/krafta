@@ -3,7 +3,8 @@ import { Role } from "@prisma/client";
 import { Transform } from "class-transformer";
 import { IsByteLength, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, MinLength } from "class-validator";
 
-const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
+import { Text, trim } from "../validation/text.js";
+
 const trimAndLower = ({ value }: { value: unknown }) =>
   typeof value === "string" ? value.trim().toLowerCase() : value;
 
@@ -21,11 +22,7 @@ export class NewAccountDto {
   password!: string;
 
   @ApiProperty({ type: String, maxLength: 100 })
-  @Transform(trim)
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(100)
-  @Matches(/^\P{Cc}*$/u, { message: "name must not contain control characters" })
+  @Text(100)
   name!: string;
 }
 

@@ -30,9 +30,9 @@ A deliverable is done when its criteria pass and its tests are included.
 **Done when:** signup as `ADMIN` is refused, existing passwords work, and reusing an old refresh token after the grace window revokes the session.
 
 ## B4. Users and technicians
-- [ ] Own account and professional profile editing
-- [ ] Public search with filters, sorting and pagination
-- [ ] Submit for verification, with a list of missing fields
+- [x] Own account and professional profile editing
+- [x] Public search with filters, sorting and pagination
+- [x] Submit for verification, with a list of missing fields. The ID document it needs can be uploaded from B5
 
 **Done when:** a new professional can complete a profile, only approved active professionals are public, and responses contain no email, phone or ID data.
 

@@ -41,7 +41,7 @@ For `VALIDATION_FAILED`, `details.fields` maps each invalid field to its message
 | `POST /auth/refresh` | Public | `{ refreshToken }` returns a new pair |
 | `POST /auth/logout` | Public | `{ refreshToken? }`, an access token, or both. Revokes their session. The refresh token works after the access token has expired |
 | `GET /auth/me` | User | `{ id, name, email, role, image, phone }` |
-| `PATCH /users/me` | User | `{ name?, phone? }` |
+| `PATCH /users/me` | User | `{ name?, phone? }`. A null `phone` removes it |
 
 New passwords need at least 8 characters and at most 72 bytes. Existing 6-character passwords still work. New emails are stored in lower case.
 
@@ -59,10 +59,10 @@ Refresh errors: `SESSION_REVOKED` (ended, expired, or an old token was reused) a
 
 | Method and path | Access | Notes |
 |---|---|---|
-| `GET /technicians` | Public | Approved only. Filters: `q`, `category`, `city`, `area`, `minRating`. Sort: `rating` or `newest` |
-| `GET /technicians/:id` | Public | Approved only |
-| `GET /technicians/:id/reviews` | Public | Reviewer's first name only |
-| `GET /technicians/me` | Pro | Includes status, rejection reason and missing fields |
+| `GET /technicians` | Public | Approved and active only. Filters: `q`, `category`, `city`, `area`, `minRating`. `sort`: `rating` (default) or `newest` |
+| `GET /technicians/:id` | Public | Approved and active only, otherwise 404 |
+| `GET /technicians/:id/reviews` | Public | Reviewer's first name only. Built with B8 |
+| `GET /technicians/me` | Pro | The public shape plus `status`, `rejectionReason`, `submittedAt` and `missingFields` |
 | `PATCH /technicians/me` | Pro | `{ title?, bio?, skills?, categories?, city?, area?, baseRate?, hourlyRate? }` |
 | `POST /technicians/me/id-document` | Pro | Multipart upload: JPEG, PNG or PDF, up to 5 MB |
 | `POST /technicians/me/submit` | Pro | `DRAFT` or `REJECTED` to `PENDING`. Needs a complete profile and ID |
@@ -74,6 +74,19 @@ Public shape:
 { "id": "", "name": "", "image": null, "title": "", "bio": "", "skills": [], "categories": [], "city": "", "area": "",
   "baseRate": 0, "hourlyRate": 0, "averageRating": 0, "reviewCount": 0, "isVerified": true }
 ```
+
+`name`, `image`, `baseRate` and `hourlyRate` can be null.
+
+**Search:** every word of `q` must appear in the name, title, bio, skills, categories, city or area. `category`, `city` and `area` match the whole value. All ignore case. A blank parameter counts as not given. A cursor only works with the sort it came from.
+
+**Profile editing:**
+- Allowed in every status, and does not change it. An approved profile stays public.
+- Text fields and `categories` can be left out but not blanked, so a complete profile stays complete. A null rate removes it.
+- `categories` come from a fixed list, `Category` in the OpenAPI document.
+
+**Submitting** needs `name`, `title`, `bio`, `categories`, `city`, `area` and `idDocument`. Skills and rates are optional. `PROFILE_INCOMPLETE` lists what is missing in `details.missingFields`, and any other status gives `INVALID_TRANSITION`.
+
+`totalEarnings` adds the agreed prices of `COMPLETED` bookings, including cash.
 
 ## Bookings
 

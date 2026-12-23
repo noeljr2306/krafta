@@ -8,6 +8,8 @@ import type { Env } from "./config/env.js";
 import { HealthModule } from "./health/health.module.js";
 import { loggerOptions } from "./logging/logger-options.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
+import { TechniciansModule } from "./technicians/technicians.module.js";
+import { UsersModule } from "./users/users.module.js";
 
 @Module({})
 export class AppModule {
@@ -21,6 +23,8 @@ export class AppModule {
         PrismaModule,
         AuthModule,
         HealthModule,
+        TechniciansModule,
+        UsersModule,
       ],
     };
   }

@@ -3,7 +3,7 @@ import type { User } from "@prisma/client";
 
 import { ApiException } from "../errors/api-exception.js";
 import { PrismaService } from "../prisma/prisma.service.js";
-import { createAccount, findUsersByEmail } from "./accounts.js";
+import { createAccount, findUsersByEmail, toAccount } from "./accounts.js";
 import type { AccountResponse, AuthResponse, LoginDto, SignupDto } from "./auth.dto.js";
 import { passwordMatches } from "./passwords.js";
 import { clientKey, RateLimiter } from "./rate-limiter.js";
@@ -58,8 +58,4 @@ export class AuthService {
     if (!user) throw new ApiException("UNAUTHENTICATED", "Sign in to continue");
     return toAccount(user);
   }
-}
-
-function toAccount({ id, name, email, role, image, phone }: User): AccountResponse {
-  return { id, name, email, role, image, phone };
 }

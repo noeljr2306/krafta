@@ -1,7 +1,8 @@
 import { type PrismaClient, Prisma, Role, type User } from "@prisma/client";
 
 import { ApiException } from "../errors/api-exception.js";
-import type { NewAccountDto } from "./auth.dto.js";
+import { BLANK_PROFILE } from "../technicians/profile.js";
+import type { AccountResponse, NewAccountDto } from "./auth.dto.js";
 import { hashPassword } from "./passwords.js";
 
 /** Older accounts can have capitals in their email, and two can differ only by case. */
@@ -26,9 +27,7 @@ export async function createAccount(prisma: PrismaClient, account: NewAccountDto
         name: account.name,
         hashedPassword,
         role,
-        ...(role === Role.PROFESSIONAL
-          ? { technician: { create: { title: "", bio: "", skills: "", categories: "", city: "", area: "" } } }
-          : {}),
+        ...(role === Role.PROFESSIONAL ? { technician: { create: BLANK_PROFILE } } : {}),
       },
     });
   } catch (error) {
@@ -36,6 +35,10 @@ export async function createAccount(prisma: PrismaClient, account: NewAccountDto
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw emailTaken();
     throw error;
   }
+}
+
+export function toAccount({ id, name, email, role, image, phone }: User): AccountResponse {
+  return { id, name, email, role, image, phone };
 }
 
 function emailTaken(): ApiException {
