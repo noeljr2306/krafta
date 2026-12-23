@@ -21,6 +21,10 @@ export async function signup(
     if (!email || !password || !name) {
       return { success: false, error: "All fields are required" };
     }
+    // Server action arguments come from the client, so check the role at runtime
+    if (role !== Role.CUSTOMER && role !== Role.PROFESSIONAL) {
+      return { success: false, error: "Invalid account type" };
+    }
     if (password.length < 6) {
       return { success: false, error: "Password must be at least 6 characters" };
     }
