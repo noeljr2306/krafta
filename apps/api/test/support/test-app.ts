@@ -1,0 +1,30 @@
+import "reflect-metadata";
+
+import type { Type } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { Test } from "@nestjs/testing";
+
+import { AppModule } from "../../src/app.module.js";
+import { parseEnv } from "../../src/config/env.js";
+import { setupApp } from "../../src/setup-app.js";
+
+export interface TestApp {
+  app: NestExpressApplication;
+  /** Log entries written so far. */
+  logs: Record<string, unknown>[];
+}
+
+/** Starts the real app against `databaseUrl`, plus any controllers a test needs. */
+export async function createTestApp(databaseUrl: string, controllers: Type[] = []): Promise<TestApp> {
+  const logs: Record<string, unknown>[] = [];
+  const env = parseEnv({ NODE_ENV: "test", LOG_LEVEL: "info", DATABASE_URL: databaseUrl });
+  const destination = { write: (line: string) => void logs.push(JSON.parse(line) as Record<string, unknown>) };
+
+  const module = await Test.createTestingModule({
+    imports: [AppModule.forRoot(env, destination)],
+    controllers,
+  }).compile();
+  const app = module.createNestApplication<NestExpressApplication>();
+  await setupApp(app);
+  return { app, logs };
+}
