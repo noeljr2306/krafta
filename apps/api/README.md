@@ -18,7 +18,7 @@ npm run dev:api
 - API: http://localhost:4000/v1/health
 - Swagger UI: http://localhost:4000/docs, raw OpenAPI document: `/docs-json`
 
-If a variable is missing or invalid, the API prints its name and stops.
+If a variable is missing or invalid, the API prints its name and stops. Without `NODE_ENV` it runs as production; `dev:api` sets `development`.
 
 ## Local services
 

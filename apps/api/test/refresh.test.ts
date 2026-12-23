@@ -124,4 +124,19 @@ describe("refresh and logout", () => {
     assert.equal((await refresh(user.refreshToken)).body.error.code, "SESSION_REVOKED");
     await rotate(other.body.refreshToken);
   });
+
+  it("logs out with only a refresh token, for when the access token has expired", async () => {
+    assert.equal((await postAuth(test, "logout", { refreshToken: user.refreshToken })).status, 204);
+    await assertRevoked(user.refreshToken);
+    // Again, because a client may retry.
+    assert.equal((await postAuth(test, "logout", { refreshToken: user.refreshToken })).status, 204);
+  });
+
+  it("refuses logout without a valid token", async () => {
+    for (const body of [{}, { refreshToken: `${(await session()).id}.guess.guess` }]) {
+      assert.equal((await postAuth(test, "logout", body)).body.error.code, "UNAUTHENTICATED");
+    }
+    await request(test.app.getHttpServer()).post("/v1/auth/logout").expect(401);
+    assert.equal((await session()).revokedAt, null);
+  });
 });

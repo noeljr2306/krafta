@@ -21,8 +21,13 @@ export class AccessTokenService {
     return this.jwt.signAsync(claims);
   }
 
-  /** Returns null if the token is invalid or expired. */
-  async verify(token: string): Promise<CurrentUserData | null> {
+  /** The caller named by an Authorization header, or null if it has no valid access token. */
+  async fromHeader(authorization: string | undefined): Promise<CurrentUserData | null> {
+    const token = /^Bearer (\S+)$/i.exec(authorization ?? "")?.[1];
+    return token ? this.verify(token) : null;
+  }
+
+  private async verify(token: string): Promise<CurrentUserData | null> {
     try {
       const { sub, role, sid } = await this.jwt.verifyAsync<Claims>(token);
       return { id: sub, role, sessionId: sid };

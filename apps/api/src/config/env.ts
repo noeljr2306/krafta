@@ -5,8 +5,9 @@ const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"
 
 /** Every environment variable the API reads. Injectable wherever settings are needed. */
 export class Env {
+  /** Production unless stated, so that a server where it was forgotten is still checked as one. */
   @IsIn(["development", "test", "production"])
-  NODE_ENV: "development" | "test" | "production" = "development";
+  NODE_ENV: "development" | "test" | "production" = "production";
 
   @Transform(({ value }) => Number(value))
   @IsInt()

@@ -9,8 +9,10 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 
+import { ApiException } from "../errors/api-exception.js";
 import { ErrorResponse } from "../errors/error-response.dto.js";
-import { AccountResponse, AuthResponse, LoginDto, RefreshDto, SignupDto, TokensResponse } from "./auth.dto.js";
+import { AccessTokenService } from "./access-token.service.js";
+import { AccountResponse, AuthResponse, LoginDto, LogoutDto, RefreshDto, SignupDto, TokensResponse } from "./auth.dto.js";
 import { AuthService } from "./auth.service.js";
 import { CurrentUser, type CurrentUserData, Public, RequireActive } from "./decorators.js";
 import { RateLimiter } from "./rate-limiter.js";
@@ -23,6 +25,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly sessions: SessionsService,
+    private readonly accessTokens: AccessTokenService,
     private readonly limiter: RateLimiter,
   ) {}
 
@@ -36,7 +39,7 @@ export class AuthController {
     @Ip() ip: string,
     @Headers("user-agent") device?: string,
   ): Promise<AuthResponse> {
-    await this.limiter.hitIp("signupIp", ip);
+    this.limiter.hitIp("signupIp", ip);
     return this.auth.signup(body, device);
   }
 
@@ -51,8 +54,8 @@ export class AuthController {
     @Ip() ip: string,
     @Headers("user-agent") device?: string,
   ): Promise<AuthResponse> {
-    await this.limiter.hitIp("loginIp", ip);
-    return this.auth.login(body, device);
+    this.limiter.hitIp("loginIp", ip);
+    return this.auth.login(body, ip, device);
   }
 
   @Post("refresh")
@@ -62,17 +65,22 @@ export class AuthController {
   @ApiOperation({ summary: "Exchange a refresh token for a new pair of tokens" })
   @ApiOkResponse({ type: TokensResponse })
   async refresh(@Body() body: RefreshDto, @Ip() ip: string): Promise<TokensResponse> {
-    await this.limiter.hitIp("refreshIp", ip);
+    this.limiter.hitIp("refreshIp", ip);
     return this.sessions.refresh(body.refreshToken);
   }
 
+  // Public, so that a user can still log out after their access token has expired.
   @Post("logout")
+  @Public()
   @HttpCode(204)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Revoke the current session" })
+  @ApiOperation({ summary: "Revoke the session of the refresh token, the access token, or both" })
   @ApiNoContentResponse()
-  async logout(@CurrentUser() user: CurrentUserData): Promise<void> {
-    await this.sessions.revoke(user.sessionId);
+  async logout(@Body() body: LogoutDto, @Headers("authorization") authorization?: string): Promise<void> {
+    const user = await this.accessTokens.fromHeader(authorization);
+    if (user) await this.sessions.revoke(user.sessionId);
+    const byToken = body.refreshToken ? await this.sessions.revokeByToken(body.refreshToken) : false;
+    if (!user && !byToken) throw new ApiException("UNAUTHENTICATED", "Send a refresh token or an access token");
   }
 
   @Get("me")

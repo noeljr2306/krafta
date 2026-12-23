@@ -23,11 +23,10 @@ export class AuthGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    if (this.metadata<boolean>(context, PUBLIC_KEY)) return true;
+    if (this.isPublic(context)) return true;
 
     const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const token = /^Bearer (\S+)$/i.exec(req.get("authorization") ?? "")?.[1];
-    let user = token ? await this.accessTokens.verify(token) : null;
+    let user = await this.accessTokens.fromHeader(req.get("authorization"));
     if (!user) throw new ApiException("UNAUTHENTICATED", "Sign in to continue");
 
     const roles = this.metadata<Role[]>(context, ROLES_KEY);
@@ -39,6 +38,14 @@ export class AuthGuard implements CanActivate {
     }
     req.user = user;
     return true;
+  }
+
+  /** A method's own `@Roles()` or `@RequireActive()` wins over `@Public()`, wherever that is set. */
+  private isPublic(context: ExecutionContext): boolean {
+    const restricted = [ROLES_KEY, REQUIRE_ACTIVE_KEY].some((key) =>
+      this.reflector.get<unknown>(key, context.getHandler()),
+    );
+    return !restricted && this.metadata<boolean>(context, PUBLIC_KEY) === true;
   }
 
   private async loadActive(user: CurrentUserData): Promise<CurrentUserData> {

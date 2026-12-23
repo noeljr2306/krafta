@@ -1,5 +1,5 @@
-import { Injectable, type OnApplicationShutdown } from "@nestjs/common";
-import { normalizeIp, ThrottlerStorageService } from "@nestjs/throttler";
+import { Injectable, type OnModuleDestroy } from "@nestjs/common";
+import { normalizeIp } from "@nestjs/throttler";
 
 import { ApiException } from "../errors/api-exception.js";
 
@@ -9,7 +9,9 @@ const MINUTE = 60 * SECOND;
 /** Requests allowed in any period of `windowMs`. */
 export const RATE_LIMITS = {
   loginIp: { limit: 100, windowMs: 15 * MINUTE },
-  loginEmail: { limit: 10, windowMs: 15 * MINUTE },
+  /** Failed logins only. The strict limit includes the IP, so that nobody can lock out a user from elsewhere. */
+  loginEmailIp: { limit: 10, windowMs: 15 * MINUTE },
+  loginEmail: { limit: 100, windowMs: 15 * MINUTE },
   signupIp: { limit: 20, windowMs: 60 * MINUTE },
   refreshIp: { limit: 300, windowMs: MINUTE },
   refreshSession: { limit: 30, windowMs: MINUTE },
@@ -19,26 +21,56 @@ type LimitName = keyof typeof RATE_LIMITS;
 
 /** Counts are in memory: they reset on restart, and each API instance has its own. */
 @Injectable()
-export class RateLimiter implements OnApplicationShutdown {
-  private readonly storage = new ThrottlerStorageService();
+export class RateLimiter implements OnModuleDestroy {
+  /** When each counted request stops counting, oldest first. */
+  private readonly hits = new Map<string, number[]>();
+  private readonly sweep = setInterval(() => this.removeExpired(), MINUTE).unref();
 
-  /** Counts one request, and throws `RATE_LIMITED` if it is over the limit. */
-  async hit(name: LimitName, key: string): Promise<void> {
+  /**
+   * Counts one request, and throws `RATE_LIMITED` if it is over the limit. Returns a
+   * function that uncounts it, for limits on failures. Counting first, rather than after
+   * a failure, stops parallel requests from all passing before any of them is counted.
+   */
+  hit(name: LimitName, key: string): () => void {
     const { limit, windowMs } = RATE_LIMITS[name];
-    const result = await this.storage.increment(`${name}:${key}`, windowMs, limit, 0, name);
-    if (result.isBlocked) {
+    const id = `${name}:${key}`;
+    const now = Date.now();
+    const active = (this.hits.get(id) ?? []).filter((expiresAt) => expiresAt > now);
+    this.hits.set(id, active);
+
+    const oldest = active[0];
+    if (oldest !== undefined && active.length >= limit) {
       throw new ApiException("RATE_LIMITED", "Too many attempts. Try again later", {
-        retryAfterSeconds: Math.max(1, result.timeToBlockExpire),
+        retryAfterSeconds: Math.ceil((oldest - now) / SECOND),
       });
     }
+    const expiresAt = now + windowMs;
+    active.push(expiresAt);
+    return () => {
+      const current = this.hits.get(id);
+      const index = current?.indexOf(expiresAt) ?? -1;
+      if (index >= 0) current?.splice(index, 1);
+    };
   }
 
-  /** As `hit`, by client address. IPv6 is counted per /64, which one client usually controls. */
-  hitIp(name: LimitName, ip: string | undefined): Promise<void> {
-    return this.hit(name, normalizeIp(ip ?? "unknown"));
+  /** As `hit`, by client address. */
+  hitIp(name: LimitName, ip: string | undefined): () => void {
+    return this.hit(name, clientKey(ip));
   }
 
-  onApplicationShutdown(): void {
-    this.storage.onApplicationShutdown();
+  onModuleDestroy(): void {
+    clearInterval(this.sweep);
   }
+
+  private removeExpired(): void {
+    const now = Date.now();
+    for (const [id, expiries] of this.hits) {
+      if (expiries.every((expiresAt) => expiresAt <= now)) this.hits.delete(id);
+    }
+  }
+}
+
+/** IPv6 is counted per /64, which one client usually controls. */
+export function clientKey(ip: string | undefined): string {
+  return normalizeIp(ip ?? "unknown");
 }

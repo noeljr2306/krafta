@@ -39,7 +39,7 @@ For `VALIDATION_FAILED`, `details.fields` maps each invalid field to its message
 | `POST /auth/signup` | Public | `{ email, password, name, role }`. Role is `CUSTOMER` or `PROFESSIONAL` only. A professional also gets a `DRAFT` profile. Returns tokens and user |
 | `POST /auth/login` | Public | `{ email, password }` returns `{ accessToken, refreshToken, expiresIn, user }` |
 | `POST /auth/refresh` | Public | `{ refreshToken }` returns a new pair |
-| `POST /auth/logout` | User | Revokes the current session |
+| `POST /auth/logout` | Public | `{ refreshToken? }`, an access token, or both. Revokes their session. The refresh token works after the access token has expired |
 | `GET /auth/me` | User | `{ id, name, email, role, image, phone }` |
 | `PATCH /users/me` | User | `{ name?, phone? }` |
 
@@ -49,7 +49,7 @@ Refresh errors: `SESSION_REVOKED` (ended, expired, or an old token was reused) a
 
 | Rate limit | Allowed |
 |---|---|
-| Login | 10 per 15 minutes per email, and 100 per 15 minutes per IP |
+| Login | Per 15 minutes: 10 failures per email and IP, 100 failures per email, and 100 attempts per IP |
 | Signup | 20 per hour per IP |
 | Refresh | 30 per minute per session, and 300 per minute per IP |
 

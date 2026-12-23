@@ -15,7 +15,7 @@ const REQUIRED = { DATABASE_URL, JWT_SECRET };
 describe("parseEnv", () => {
   it("applies defaults and converts the port", () => {
     assert.deepEqual({ ...parseEnv(REQUIRED) }, {
-      NODE_ENV: "development",
+      NODE_ENV: "production",
       PORT: 4000,
       LOG_LEVEL: "info",
       DATABASE_URL,
@@ -49,10 +49,12 @@ describe("parseEnv", () => {
     );
   });
 
-  it("refuses the public example secret in production only", () => {
+  it("refuses the public example secret unless this is explicitly development", () => {
     const example = { DATABASE_URL, JWT_SECRET: "local-development-secret-do-not-deploy" };
-    assert.ok(parseEnv(example));
-    assert.throws(() => parseEnv({ ...example, NODE_ENV: "production" }), /JWT_SECRET must not be the example/);
+    assert.ok(parseEnv({ ...example, NODE_ENV: "development" }));
+    for (const env of [example, { ...example, NODE_ENV: "production" }]) {
+      assert.throws(() => parseEnv(env), /JWT_SECRET must not be the example/);
+    }
   });
 });
 

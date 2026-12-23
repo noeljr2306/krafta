@@ -37,6 +37,27 @@ class GuardedController {
   }
 }
 
+@Public()
+@Controller("mixed")
+class MixedController {
+  @Get("open")
+  open() {
+    return {};
+  }
+
+  @Get("pro")
+  @Roles("PROFESSIONAL")
+  pro() {
+    return {};
+  }
+
+  @Get("active")
+  @RequireActive()
+  active() {
+    return {};
+  }
+}
+
 @Roles("ADMIN")
 @Controller("guarded-admin")
 class AdminController {
@@ -53,7 +74,7 @@ describe("guards", () => {
   let pro: SignedIn;
   let admin: SignedIn;
   before(async () => {
-    test = await createTestApp(await createTestDatabase("guards"), [GuardedController, AdminController]);
+    test = await createTestApp(await createTestDatabase("guards"), [GuardedController, MixedController, AdminController]);
     prisma = test.app.get(PrismaService);
     [customer, pro, admin] = await Promise.all([
       signUp(test, "customer@example.com"),
@@ -98,6 +119,14 @@ describe("guards", () => {
       for (const user of [customer, pro, admin]) results.push(await get(path, user.accessToken));
     }
     assert.deepEqual(results, ["FORBIDDEN", "OK", "FORBIDDEN", "FORBIDDEN", "FORBIDDEN", "OK"]);
+  });
+
+  it("keeps a restricted method closed on a public controller", async () => {
+    assert.equal(await get("mixed/open"), "OK");
+    assert.equal(await get("mixed/pro"), "UNAUTHENTICATED");
+    assert.equal(await get("mixed/pro", customer.accessToken), "FORBIDDEN");
+    assert.equal(await get("mixed/pro", pro.accessToken), "OK");
+    assert.equal(await get("mixed/active"), "UNAUTHENTICATED");
   });
 
   it("stops a demoted admin at once", async () => {

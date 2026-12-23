@@ -1,7 +1,7 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { Role } from "@prisma/client";
 import { Transform } from "class-transformer";
-import { IsByteLength, IsEmail, IsIn, IsNotEmpty, IsString, Matches, MaxLength, MinLength } from "class-validator";
+import { IsByteLength, IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, MinLength } from "class-validator";
 
 const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 const trimAndLower = ({ value }: { value: unknown }) =>
@@ -37,11 +37,14 @@ export class SignupDto extends NewAccountDto {
   role!: (typeof SIGNUP_ROLES)[number];
 }
 
-/** Does not check the password rules, because older accounts have shorter passwords. */
+/** Does not check the email or password rules, because older accounts did not have to meet them. */
 export class LoginDto {
-  @ApiProperty({ type: String, format: "email" })
+  @ApiProperty({ type: String })
   @Transform(trim)
-  @IsEmail()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(1000)
+  @Matches(/^\P{Cc}*$/u, { message: "email must not contain control characters" })
   email!: string;
 
   @ApiProperty({ type: String })
@@ -57,6 +60,14 @@ export class RefreshDto {
   @IsNotEmpty()
   @MaxLength(500)
   refreshToken!: string;
+}
+
+export class LogoutDto {
+  @ApiProperty({ type: String, required: false, description: "Works after the access token has expired" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  refreshToken?: string;
 }
 
 export class TokensResponse {

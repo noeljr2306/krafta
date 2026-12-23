@@ -51,7 +51,7 @@ export class SessionsService {
   async refresh(token: string): Promise<Tokens> {
     const id = this.refreshTokens.sessionId(token);
     if (!id) throw new ApiException("UNAUTHENTICATED", "Invalid refresh token");
-    await this.limiter.hit("refreshSession", id);
+    this.limiter.hit("refreshSession", id);
 
     const session = await this.prisma.refreshSession.findUnique({
       where: { id },
@@ -81,6 +81,13 @@ export class SessionsService {
       throw sessionEnded();
     }
     return this.tokens(session.user, id, next);
+  }
+
+  /** Ends the session of any refresh token issued here, even an old one. Returns false if it was not. */
+  async revokeByToken(token: string): Promise<boolean> {
+    const id = this.refreshTokens.sessionId(token);
+    if (id) await this.revoke(id);
+    return id !== null;
   }
 
   async revoke(id: string): Promise<void> {

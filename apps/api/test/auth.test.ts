@@ -91,6 +91,13 @@ describe("signup, login and me", () => {
     assert.doesNotMatch(res.text, /\$2[aby]\$/);
   });
 
+  it("logs in with an old email that signup would now refuse", async () => {
+    const hashedPassword = await bcrypt.hash(PASSWORD, 4);
+    await prisma.user.create({ data: { email: "ops@krafta", hashedPassword } });
+    assert.equal((await login("ops@krafta", PASSWORD)).status, 200);
+    assert.equal((await login("a\u0000b", PASSWORD)).status, 400);
+  });
+
   it("needs the exact email when two accounts differ only by case", async () => {
     const hashedPassword = await bcrypt.hash(PASSWORD, 4);
     const [first] = await Promise.all(

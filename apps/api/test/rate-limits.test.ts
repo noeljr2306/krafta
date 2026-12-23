@@ -24,14 +24,41 @@ describe("rate limits", () => {
   });
   after(() => test.app.close());
 
-  it("limits login by email, from any address and in any case", async () => {
-    const { limit, windowMs } = RATE_LIMITS.loginEmail;
+  it("limits failed logins by email and address, without locking the user out elsewhere", async () => {
+    const { limit, windowMs } = RATE_LIMITS.loginEmailIp;
     await signUp(test, "target@example.com");
-    const attempts = Array.from({ length: limit }, () =>
-      postAuth(test, "login", { email: "target@example.com", password: "wrong password" }),
+    const attacker = "192.0.2.10";
+    const attempts = Array.from({ length: limit + 2 }, () =>
+      postAuth(test, "login", { email: "target@example.com", password: "wrong password" }, attacker),
     );
-    for (const res of await Promise.all(attempts)) assert.equal(res.status, 401);
-    assertLimited(await postAuth(test, "login", { email: "TARGET@example.com", password: PASSWORD }), windowMs);
+    // Sent together, so this also checks that parallel attempts cannot slip past the limit.
+    const statuses = (await Promise.all(attempts)).map(({ status }) => status);
+    assert.equal(statuses.filter((status) => status === 401).length, limit);
+    assert.equal(statuses.filter((status) => status === 429).length, 2);
+
+    const login = { email: "TARGET@example.com", password: PASSWORD };
+    assertLimited(await postAuth(test, "login", login, attacker), windowMs);
+    assert.equal((await postAuth(test, "login", login)).status, 200);
+  });
+
+  it("limits failed logins by email from many addresses", async () => {
+    const { limit, windowMs } = RATE_LIMITS.loginEmail;
+    const body = { email: "spread@example.com", password: "wrong password" };
+    for (let i = 0; i < limit - 1; i++) limiter.hit("loginEmail", body.email);
+    assert.equal((await postAuth(test, "login", body)).status, 401);
+    assertLimited(await postAuth(test, "login", body), windowMs);
+  });
+
+  it("does not count successful logins", async () => {
+    await signUp(test, "regular@example.com");
+    const ip = "192.0.2.11";
+    for (let i = 0; i < RATE_LIMITS.loginEmailIp.limit - 1; i++) {
+      limiter.hit("loginEmailIp", `regular@example.com ${ip}`);
+    }
+    for (let i = 0; i < 3; i++) {
+      const res = await postAuth(test, "login", { email: "regular@example.com", password: PASSWORD }, ip);
+      assert.equal(res.status, 200);
+    }
   });
 
   // Earlier requests are counted directly, because sending 100 logins would hash 100 passwords.
@@ -48,7 +75,7 @@ describe("rate limits", () => {
         signup: { email: "limited@example.com", password: PASSWORD, name: "Ada", role: "CUSTOMER" },
         refresh: { refreshToken: "nope" },
       }[action];
-      for (let i = 0; i < limit - 1; i++) await limiter.hitIp(name, ip);
+      for (let i = 0; i < limit - 1; i++) limiter.hitIp(name, ip);
       assert.notEqual((await postAuth(test, action, body, ip)).status, 429);
       assertLimited(await postAuth(test, action, body, ip), windowMs);
       assert.notEqual((await postAuth(test, action, body, "192.0.2.2")).status, 429);
@@ -65,9 +92,9 @@ describe("rate limits", () => {
     assertLimited(await postAuth(test, "refresh", { refreshToken }), RATE_LIMITS.refreshSession.windowMs);
   });
 
-  it("counts an IPv6 /64 as one client", async () => {
-    for (let i = 0; i < RATE_LIMITS.signupIp.limit; i++) await limiter.hitIp("signupIp", `2001:db8::${i}`);
-    await assert.rejects(limiter.hitIp("signupIp", "2001:db8::ffff"), { code: "RATE_LIMITED" });
-    await limiter.hitIp("signupIp", "2001:db8:0:1::1");
+  it("counts an IPv6 /64 as one client", () => {
+    for (let i = 0; i < RATE_LIMITS.signupIp.limit; i++) limiter.hitIp("signupIp", `2001:db8::${i}`);
+    assert.throws(() => limiter.hitIp("signupIp", "2001:db8::ffff"), { code: "RATE_LIMITED" });
+    limiter.hitIp("signupIp", "2001:db8:0:1::1");
   });
 });
