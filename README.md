@@ -1,15 +1,15 @@
 # KRAFTA
 
-A full-stack demo application that connects customers with verified local service providers (electricians, plumbers, cleaners, etc.). This README is tailored to the current codebase.
+A full-stack demo application that connects customers with verified local service providers (electricians, plumbers, cleaners, etc.). This README covers the current codebase. The planned split into a NestJS API and a Next.js web app is described in [docs/](docs/migration-plan.md).
 
 ---
 
 ## 🚀 Quick overview
 
 - Framework: **Next.js 16** (App Router, TypeScript)
-- UI: **Tailwind CSS v4** (+ shadcn/ui components)
-- Auth: **next-auth** (Credentials provider + Google OAuth support)
-- ORM: **Prisma** (default: SQLite in development)
+- UI: **Tailwind CSS v4**
+- Auth: **next-auth** (Credentials provider)
+- ORM: **Prisma** with **PostgreSQL**
 - DB seed + demo data included (see `prisma/seed.ts`)
 
 ---
@@ -17,12 +17,11 @@ A full-stack demo application that connects customers with verified local servic
 ##  Features
 
 - Email/password sign-up and sign-in (Credentials provider)
-- Google OAuth (requires `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`)
 - Role-based users: **CUSTOMER**, **PROFESSIONAL**, **ADMIN**
 - Customer: browse technicians, create bookings, submit reviews
-- Technician: manage profile, accept/reject bookings, view jobs
+- Technician: accept/reject bookings, view jobs
 - Admin: view users, verify technicians, basic platform insights
-- Protected routes via `middleware.ts`
+- Protected routes via `proxy.ts`
 
 ---
 
@@ -30,7 +29,8 @@ A full-stack demo application that connects customers with verified local servic
 
 ### Prerequisites
 
-- Node.js 18+ (recommended)
+- Node.js 20.9+
+- A PostgreSQL database
 - npm (or yarn)
 
 ### Install & run
@@ -43,26 +43,18 @@ cd krafta
 npm install
 ```
 
-2. Copy example env and update values:
+2. Create a `.env` file in the project root:
+
+- `krafta_DATABASE_URL`: PostgreSQL connection string
+- `NEXTAUTH_SECRET`: a long random string
+- `NEXTAUTH_URL`: e.g. `http://localhost:3000`
+- `DEFAULT_ADMIN_EMAIL` / `DEFAULT_ADMIN_PASS`: optional admin login
+- `CRON_SECRET`: protects `/api/cron/keep-alive`
+
+3. Create the tables and seed the DB (**seeding deletes all existing data**):
 
 ```bash
-copy .env.example .env   # Windows (PowerShell/CMD)
-# or
-cp .env.example .env     # macOS / Linux
-```
-
-Important env variables used by the project:
-
-- `DATABASE_URL` — defaults to a local SQLite file (`file:./dev.db`) in this repo
-- `NEXTAUTH_SECRET` — set a long random string for production
-- `NEXTAUTH_URL` — e.g. `http://localhost:3000`
-- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — optional for OAuth
-
-3. Generate Prisma client, run migrations and seed the DB:
-
-```bash
-npx prisma generate
-npx prisma migrate dev --name init
+npx prisma db push
 npm run db:seed
 ```
 
@@ -78,15 +70,10 @@ Open http://localhost:3000
 
 ## Notes about the database and seeding 🔧
 
-- This project is configured to use **SQLite** by default (see `prisma/schema.prisma`).
-  - For local development this is the simplest option: `DATABASE_URL="file:./dev.db"`.
-  - If you prefer PostgreSQL/Supabase, set `DATABASE_URL` to your Postgres connection string and run migrations.
-
-- The seed script (`prisma/seed.ts`) creates demo users, technicians, bookings and reviews. The seeded users do not include plaintext passwords or hashed passwords by default. Use the app's signup flow to create password-based accounts, or update `hashedPassword` manually for test accounts.
-
-- A development-only default admin login is implemented in the credentials provider for convenience (in `lib/auth.ts`):
-  - Email: `admin@krafta.com`
-  - Password: `krafta2026`
+- The project uses **PostgreSQL** (see `prisma/schema.prisma`). There are no migrations yet; the schema is applied with `prisma db push`.
+- `npm run build` also runs `prisma db push` against the configured database.
+- The seed script (`prisma/seed.ts`) replaces all data with demo users, technicians, bookings and reviews. Demo users have hashed passwords. To sign in with a password you know, use the signup page.
+- If `DEFAULT_ADMIN_EMAIL` and `DEFAULT_ADMIN_PASS` are set, they work as an admin login (see `lib/auth.ts`).
 
 ---
 
@@ -94,18 +81,16 @@ Open http://localhost:3000
 
 - Uses `@next-auth/prisma-adapter` + `next-auth`.
 - Credentials provider uses `bcryptjs` to compare passwords for users that have a `hashedPassword` value.
-- Google OAuth provider is configured but requires `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` environment variables to work.
 
 ---
 
 ## Useful scripts
 
 - `npm run dev` — start dev server
-- `npm run build` — production build
+- `npm run build` — applies the schema to the database, then builds
 - `npm start` — run production server
 - `npm run lint` — run ESLint
 - `npm run prisma:generate` — generate Prisma client
-- `npm run prisma:migrate` — run `prisma migrate dev`
 - `npm run prisma:studio` — opens Prisma Studio
 - `npm run db:seed` — run the seed script (`prisma db seed`)
 
@@ -116,7 +101,7 @@ Open http://localhost:3000
 - `app/` — Next.js App Router pages and server actions
 - `components/` — UI components grouped by feature
 - `lib/` — app utilities (auth, Prisma client)
-- `prisma/` — `schema.prisma`, migrations and `seed.ts`
+- `prisma/` — `schema.prisma` and `seed.ts`
 - `public/` — static assets
 
 ---
@@ -124,8 +109,8 @@ Open http://localhost:3000
 ## Development tips 💡
 
 - Use `npx prisma studio` to inspect and edit data in the DB during development.
-- If you change the Prisma schema, run `npx prisma migrate dev` then `npx prisma generate`.
-- When testing credentials sign-in, either set a `hashedPassword` for a seed user or use the signup UI.
+- If you change the Prisma schema, run `npx prisma db push`.
+- When testing credentials sign-in, use the signup UI or set a known `hashedPassword` on a seed user.
 
 ---
 

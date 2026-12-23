@@ -1,0 +1,79 @@
+# Architecture
+
+## Target layout
+
+```
+apps/api              NestJS: Prisma, database, all business rules
+apps/web              Next.js: presentation only
+packages/api-client   TypeScript client generated from the API's OpenAPI spec
+apps/mobile           later: Expo, using the same client
+```
+
+```
+Browser ──> apps/web (Next.js server) ──┐
+Mobile app ─────────────────────────────┼──> apps/api ──> Postgres
+Other services ─────────────────────────┘             └──> file bucket, email, payment provider
+```
+
+## Frontend choice: Next.js
+
+- Public technician pages need server rendering for search engines and link previews. A Vite single-page app does not give that by default.
+- The existing React and Tailwind UI carries over. Only data access changes.
+- Its server keeps tokens out of browser JavaScript.
+
+Added libraries: TanStack Query (interactive client data), React Hook Form with Zod (forms), shadcn/ui (shared primitives).
+
+Mobile should be a separate Expo app. It can share the API client and types, not the web components.
+
+## API modules
+
+`auth`, `users`, `technicians`, `files`, `bookings`, `payments`, `reviews`, `admin`, `notifications`, `health`. Controllers handle HTTP only, and services hold the rules. Only `bookings` changes a booking's status; other modules call its service.
+
+## Decisions
+
+| Topic | Decision | Why |
+|---|---|---|
+| Workspaces | npm workspaces | The repo already uses npm |
+| API style | REST under `/v1` with OpenAPI | Works for any client and generates the typed client |
+| Validation | DTOs with `class-validator`, unknown fields rejected | The usual Nest approach, and it feeds the OpenAPI spec |
+| Database | Keep Postgres and Prisma, using migrations | Preserves existing data |
+| Background work | `@nestjs/schedule` with conditional updates | Safe on several instances without adding Redis |
+| Payments | `PaymentProvider` interface, simulated first | A real provider is added without changing bookings |
+| Files | Private S3-compatible bucket, short-lived signed URLs | IDs are sensitive and do not belong in the database |
+| Money | Integer whole naira | Matches existing data. Provider adapters convert to kobo |
+| Dates | UTC ISO 8601 in the API | Clients convert to local time |
+| Hosting | Web on Vercel, API as a container on a long-running host | The scheduled job needs a process that stays up |
+
+## Authentication
+
+The API issues the tokens. This replaces next-auth.
+
+- **Access token:** JWT, 15 minutes, containing user ID, role and session ID.
+- **Refresh token:** random, 30 days, stored hashed, and replaced on every use. Reusing an old one revokes the session.
+- **Grace window:** the previous refresh token stays valid for 30 seconds. Without this, parallel page requests would look like theft and log users out.
+- Existing bcrypt password hashes keep working.
+- Deactivating a user revokes their sessions. The remaining access token lasts at most 15 minutes, so admin and payment endpoints also check that the user is active.
+
+**Mobile and services:** send `Authorization: Bearer <access token>`. Mobile keeps the refresh token in secure storage.
+
+**Web:**
+1. The login form posts to a Next.js route handler, which calls the API and sets both tokens as `httpOnly`, `Secure`, `SameSite=Lax` cookies.
+2. Server components read the cookie and call the API.
+3. Client components call `/api/proxy/*` in Next.js, which attaches the token. The handler checks `Origin` on writes and forwards only to the API.
+4. `proxy.ts` refreshes an expiring token before the page renders, because server components cannot set cookies.
+
+Route protection in the web app is for user experience only. The API enforces access.
+
+## Payments
+
+```ts
+interface PaymentProvider {
+  hold(input: { bookingId: string; amount: number }): Promise<{ reference: string }>;
+  release(input: { reference: string; amount: number }): Promise<void>;
+  refund(input: { reference: string; amount: number }): Promise<void>;
+}
+```
+
+Every movement is written to an append-only ledger. The simulated provider succeeds immediately.
+
+Real providers confirm asynchronously, so adding one also needs a pending-payment state, webhooks with signature checks, idempotency keys, and professionals' bank details. Check legal requirements for holding customer money in Nigeria before going live.
