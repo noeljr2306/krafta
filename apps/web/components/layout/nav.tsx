@@ -2,172 +2,202 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useSession, signOut } from "next-auth/react";
+import { useRef, useState } from "react";
+import { signOut, useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
-import { Menu, X, LogOut, LayoutDashboard, Search } from "lucide-react";
-import { useState } from "react";
+import { Menu, X } from "lucide-react";
+
+type NavLink = { href: string; label: string; exact?: boolean };
+
+const PUBLIC_LINKS: NavLink[] = [
+  { href: "/#how-it-works", label: "How it works" },
+  { href: "/#services", label: "Services" },
+  { href: "/auth/signup?role=professional", label: "For professionals" },
+];
+
+const ROLE_LINKS: Record<string, NavLink[]> = {
+  CUSTOMER: [
+    { href: "/customer", label: "Dashboard", exact: true },
+    { href: "/customer/technicians", label: "Find professionals" },
+  ],
+  PROFESSIONAL: [{ href: "/professional", label: "Dashboard", exact: true }],
+  ADMIN: [{ href: "/admin", label: "Admin" }],
+};
+
+const linkClass =
+  "inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-[0.95rem] font-semibold transition-colors hover:border-ink aria-[current=page]:border-ink";
+const solidBtn =
+  "inline-flex min-h-11 items-center justify-center rounded-[2px] border-2 border-ink bg-ink px-5 text-[0.95rem] font-bold text-paper transition-colors hover:bg-[#1d3f63]";
+const ghostBtn =
+  "inline-flex min-h-11 items-center justify-center rounded-[2px] border-2 border-ink px-5 text-[0.95rem] font-bold text-ink transition-colors hover:bg-white";
 
 export function Nav() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const pathname = usePathname();
-  const role = (session?.user as any)?.role;
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const here = pathname ?? "/";
 
-  const isActive = (path: string) => pathname === path || pathname?.startsWith(`${path}/`);
+  // The menu is open only for the page it was opened on, so changing pages
+  // closes it without needing an effect.
+  const [openFor, setOpenFor] = useState<string | null>(null);
+  const open = openFor === here;
+  const close = () => setOpenFor(null);
+  const toggle = () => setOpenFor(open ? null : here);
+  const menuButton = useRef<HTMLButtonElement>(null);
+
+  const loading = status === "loading";
+  const user = session?.user;
+  const links = loading
+    ? []
+    : user
+      ? (ROLE_LINKS[user.role] ?? [])
+      : PUBLIC_LINKS;
+
+  const firstName = user?.name?.split(" ")[0] ?? "Account";
+  const roleLabel = user
+    ? user.role.charAt(0) + user.role.slice(1).toLowerCase()
+    : "";
+
+  const isCurrent = (l: NavLink) => {
+    if (l.href.includes("#") || l.href.includes("?")) return false;
+    return l.exact
+      ? here === l.href
+      : here === l.href || here.startsWith(`${l.href}/`);
+  };
 
   return (
-    <nav className="sticky top-0 z-50 w-full border-b border-slate-100 bg-white/80 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 md:py-5">
-        
-        {/* Logo */}
-        <Link href="/" className="flex items-center gap-2 transition-opacity hover:opacity-90">
+    <header
+      className="sticky top-0 z-50 border-b border-ink bg-paper text-ink"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open) {
+          close();
+          menuButton.current?.focus();
+        }
+      }}
+    >
+      <nav
+        aria-label="Main"
+        className="mx-auto flex max-w-[79rem] items-center justify-between gap-6 px-5 py-2.5"
+      >
+        <Link href="/" className="shrink-0" onClick={close}>
           <Image
             src="/logo.png"
-            alt="KRAFTA logo"
-            width={140}
-            height={40}
-            className="w-auto h-8 md:h-10"
+            alt="Krafta"
+            width={800}
+            height={196}
+            className="h-15 w-auto"
             priority
           />
         </Link>
 
-        {/* Desktop Navigation */}
-        <div className="hidden md:flex items-center gap-8">
-          {!session ? (
-            <>
-              <div className="flex items-center gap-6">
-                <a href="#how-it-works" className="text-sm font-semibold text-slate-600 hover:text-sky-500 transition-colors">
-                  How it works
-                </a>
-                <a href="#services" className="text-sm font-semibold text-slate-600 hover:text-sky-500 transition-colors">
-                  Services
-                </a>
-              </div>
-
-              <div className="h-4 w-px bg-slate-200 mx-2" />
-
-              <div className="flex items-center gap-4">
-                <Link href="/auth/login" className="text-sm font-bold text-slate-700 hover:text-sky-500 transition-colors">
-                  Sign in
-                </Link>
-                <Link
-                  href="/auth/signup?role=professional"
-                  className="rounded-xl bg-sky-500 px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-sky-500/20 hover:bg-sky-400 hover:scale-105 transition-all active:scale-95"
-                >
-                  Join as Pro
-                </Link>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="flex items-center gap-6">
-                {role === "CUSTOMER" && (
-                  <>
-                    <Link
-                      href="/customer"
-                      className={`flex items-center gap-2 text-sm font-bold transition-colors ${
-                        isActive("/customer") && !pathname.includes("technicians") ? "text-sky-500" : "text-slate-600 hover:text-sky-500"
-                      }`}
-                    >
-                      <LayoutDashboard className="h-4 w-4" />
-                      Dashboard
-                    </Link>
-                    <Link
-                      href="/customer/technicians"
-                      className={`flex items-center gap-2 text-sm font-bold transition-colors ${
-                        isActive("/customer/technicians") ? "text-sky-500" : "text-slate-600 hover:text-sky-500"
-                      }`}
-                    >
-                      <Search className="h-4 w-4" />
-                      Find Pros
-                    </Link>
-                  </>
-                )}
-
-                {role === "PROFESSIONAL" && (
-                  <Link
-                    href="/professional"
-                    className={`flex items-center gap-2 text-sm font-bold transition-colors ${
-                      isActive("/professional") ? "text-sky-500" : "text-slate-600 hover:text-sky-500"
-                    }`}
-                  >
-                    <LayoutDashboard className="h-4 w-4" />
-                    Pro Dashboard
-                  </Link>
-                )}
-              </div>
-
-              <div className="h-4 w-px bg-slate-200 mx-2" />
-
-              <div className="flex items-center gap-4">
-                <div className="flex flex-col items-end mr-2">
-                  <span className="text-xs font-bold text-slate-900 leading-none">
-                    {(session.user as any)?.name?.split(' ')[0] || "User"}
-                  </span>
-                  <span className="text-[10px] font-medium text-slate-400 uppercase tracking-tighter">
-                    {role}
-                  </span>
-                </div>
-                <button
-                  onClick={() => signOut({ callbackUrl: "/" })}
-                  className="flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-rose-500 hover:border-rose-100 transition-all"
-                >
-                  <LogOut className="h-3 w-3" />
-                  Sign out
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Mobile Menu Button */}
-        <button
-          className="md:hidden p-2 rounded-lg bg-slate-50 text-slate-600"
-          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-        >
-          {isMobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-        </button>
-      </div>
-
-      {/* Mobile Menu Overlay */}
-      {isMobileMenuOpen && (
-        <div className="md:hidden border-t border-slate-100 bg-white px-4 py-6 space-y-6 shadow-xl animate-in fade-in slide-in-from-top-4">
-          {!session ? (
-            <div className="flex flex-col gap-4">
-              <a href="#how-it-works" onClick={() => setIsMobileMenuOpen(false)} className="text-base font-bold text-slate-700">How it works</a>
-              <a href="#services" onClick={() => setIsMobileMenuOpen(false)} className="text-base font-bold text-slate-700">Services</a>
-              <hr className="border-slate-100" />
-              <Link href="/auth/login" onClick={() => setIsMobileMenuOpen(false)} className="text-base font-bold text-slate-700">Sign in</Link>
+        <ul className="hidden items-center gap-1 md:flex">
+          {links.map((l) => (
+            <li key={l.href}>
               <Link
-                href="/auth/signup?role=professional"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="block w-full rounded-xl bg-sky-500 px-4 py-3 text-center text-sm font-bold text-white shadow-lg shadow-sky-500/20"
+                href={l.href}
+                className={linkClass}
+                aria-current={isCurrent(l) ? "page" : undefined}
               >
-                Join as Pro
+                {l.label}
               </Link>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-4">
-              <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-                <div className="h-10 w-10 rounded-full bg-sky-100 flex items-center justify-center text-sky-600 font-bold">
-                  {(session.user as any)?.name?.[0] || "U"}
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-slate-900">{(session.user as any)?.name}</p>
-                  <p className="text-xs text-slate-500 lowercase">{role}</p>
-                </div>
+            </li>
+          ))}
+        </ul>
+
+        <div className="hidden items-center gap-3 md:flex">
+          {loading ? (
+            <span aria-hidden="true" className="block h-11 w-44" />
+          ) : user ? (
+            <>
+              <div className="text-right leading-tight">
+                <p className="text-sm font-bold">{firstName}</p>
+                <p className="text-xs text-muted">{roleLabel}</p>
               </div>
               <button
+                type="button"
+                className={ghostBtn}
                 onClick={() => signOut({ callbackUrl: "/" })}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-100 px-4 py-3 text-sm font-bold text-slate-600"
               >
-                <LogOut className="h-4 w-4" />
                 Sign out
               </button>
-            </div>
+            </>
+          ) : (
+            <>
+              <Link href="/auth/login" className={linkClass}>
+                Log in
+              </Link>
+              <Link href="/auth/signup" className={solidBtn}>
+                Get started
+              </Link>
+            </>
           )}
         </div>
+
+        <button
+          ref={menuButton}
+          type="button"
+          className="inline-flex size-11 items-center justify-center rounded-[2px] border-2 border-ink md:hidden"
+          aria-label={open ? "Close menu" : "Open menu"}
+          aria-expanded={open}
+          aria-controls="mobile-menu"
+          onClick={toggle}
+        >
+          {open ? <X className="size-5" /> : <Menu className="size-5" />}
+        </button>
+      </nav>
+
+      {open && (
+        <div
+          id="mobile-menu"
+          className="border-t border-ink bg-paper md:hidden"
+        >
+          <div className="mx-auto max-w-[79rem] px-5">
+            {user && (
+              <p className="border-b border-ink/15 py-4 text-sm">
+                <span className="font-bold">{firstName}</span>
+                <span className="text-muted"> · {roleLabel}</span>
+              </p>
+            )}
+            <ul>
+              {links.map((l) => (
+                <li key={l.href} className="border-b border-ink/15">
+                  <Link
+                    href={l.href}
+                    onClick={close}
+                    aria-current={isCurrent(l) ? "page" : undefined}
+                    className="font-display flex min-h-14 items-center text-[1.6rem] leading-none decoration-2 underline-offset-4 aria-[current=page]:underline"
+                  >
+                    {l.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-col gap-3 py-5">
+              {user ? (
+                <button
+                  type="button"
+                  className={ghostBtn}
+                  onClick={() => signOut({ callbackUrl: "/" })}
+                >
+                  Sign out
+                </button>
+              ) : (
+                <>
+                  <Link
+                    href="/auth/signup"
+                    className={solidBtn}
+                    onClick={close}
+                  >
+                    Get started
+                  </Link>
+                  <Link href="/auth/login" className={ghostBtn} onClick={close}>
+                    Log in
+                  </Link>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
       )}
-    </nav>
+    </header>
   );
 }

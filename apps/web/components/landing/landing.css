@@ -1,0 +1,695 @@
+/* Everything is scoped under .kr so it cannot leak into other pages. */
+.kr {
+  --concrete: #e3e6e1;
+  --paper: #f8f8f5;
+  --ink: #0f2740;
+  --muted: #44566a;
+  --rule: #aeb6ae;
+  --sky: #2bb3ea;
+  --sky-hover: #5cc8f2;
+  --on-ink-muted: #b7c4d1;
+  --nav-h: 65px;
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f8f8f5' stroke-width='3.5' stroke-linecap='square'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  --check-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f2740' stroke-width='3.5' stroke-linecap='square'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  background: var(--concrete);
+  color: var(--ink);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+.kr *,
+.kr *::before,
+.kr *::after {
+  box-sizing: border-box;
+}
+
+:where(.kr) h1,
+:where(.kr) h2,
+:where(.kr) p,
+:where(.kr) dl,
+:where(.kr) dd,
+:where(.kr) ol,
+:where(.kr) ul,
+:where(.kr) fieldset {
+  margin: 0;
+  padding: 0;
+}
+:where(.kr) ol,
+:where(.kr) ul {
+  list-style: none;
+}
+:where(.kr) a {
+  color: inherit;
+  text-decoration: none;
+}
+:where(.kr) h1,
+:where(.kr) h2,
+:where(.kr) p {
+  overflow-wrap: break-word;
+}
+
+.kr :focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.kr-dark :focus-visible {
+  outline-color: var(--sky);
+}
+
+.kr .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The nav is sticky, so anchored sections need room above them */
+.kr-anchor {
+  scroll-margin-top: 5rem;
+}
+
+.kr-wrap {
+  width: min(100% - 2.5rem, 76rem);
+  margin-inline: auto;
+}
+
+/* Links and buttons */
+.kr-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  font-weight: 600;
+}
+.kr-link:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.kr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0.65rem 1.4rem;
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  font:
+    700 1rem/1.2 var(--font-body),
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.kr-btn--sm {
+  min-height: 44px;
+  padding: 0.5rem 1.1rem;
+}
+.kr-btn--solid {
+  background: var(--ink);
+  color: var(--paper);
+}
+.kr-btn--solid:hover {
+  background: #1d3f63;
+}
+.kr-btn--ghost {
+  background: transparent;
+  color: var(--ink);
+}
+.kr-btn--ghost:hover {
+  background: var(--paper);
+}
+.kr-btn--sky {
+  background: var(--sky);
+  border-color: var(--sky);
+  color: var(--ink);
+}
+.kr-btn--sky:hover {
+  background: var(--sky-hover);
+  border-color: var(--sky-hover);
+}
+.kr-actions .kr-btn {
+  flex: 1 1 12rem;
+}
+@media (min-width: 40rem) {
+  .kr-actions .kr-btn {
+    flex: 0 0 auto;
+  }
+}
+.kr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+/* Type */
+.kr-h1,
+.kr-h2 {
+  font-family: var(--font-display), sans-serif;
+  font-stretch: 68%;
+  font-weight: 800;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+.kr-h1 {
+  /* Scales with width AND height so the hero fits short laptop screens */
+  font-size: clamp(3rem, min(8.5vw, 14svh), 7rem);
+  line-height: 0.94;
+}
+.kr-h2 {
+  font-size: clamp(2.25rem, 5vw, 3.75rem);
+  line-height: 1;
+}
+.kr-lede {
+  max-width: 34rem;
+  font-size: clamp(1.05rem, 1.6svh + 0.55rem, 1.2rem);
+  color: #2c4157;
+}
+
+/* Hero: text and ticket share one height and fill the first screen */
+.kr-hero {
+  display: flex;
+  flex-direction: column;
+  padding-top: clamp(1.25rem, 3.5svh, 3rem);
+}
+@media (min-width: 48rem) {
+  .kr-hero {
+    min-height: calc(100vh - var(--nav-h));
+    min-height: min(calc(100svh - var(--nav-h)), 52rem);
+  }
+}
+.kr-hero-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: stretch;
+  padding-bottom: clamp(1rem, 3svh, 2.5rem);
+}
+@media (min-width: 48rem) {
+  .kr-hero-grid {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: clamp(2rem, 5vw, 4.5rem);
+  }
+}
+.kr-hero-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.75rem;
+}
+.kr-hero-ticket {
+  display: flex;
+  min-width: 0;
+}
+.kr-hero-ticket > * {
+  flex: 1;
+}
+@media (max-width: 47.99rem) {
+  .kr-hero-ticket {
+    max-width: 40rem;
+  }
+}
+
+/* Tape-measure divider, used twice on the page */
+.kr-ruler {
+  height: 18px;
+  border-bottom: 1px solid currentColor;
+  background:
+    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 60px)
+      left bottom / 100% 18px no-repeat,
+    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 12px)
+      left bottom / 100% 8px no-repeat;
+}
+.kr-ruler--on-ink {
+  color: var(--paper);
+}
+
+/* Sections */
+.kr-section {
+  padding-block: clamp(3rem, 8vw, 6.5rem);
+}
+.kr-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+}
+@media (min-width: 62rem) {
+  .kr-split {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 4.5rem;
+  }
+  .kr-split-head {
+    position: sticky;
+    top: 6.5rem;
+    align-self: start;
+  }
+}
+
+/* Job slip: the paper sheet used by every block on the page */
+.kr-slip,
+.kr-sheet {
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+}
+.kr-sheet {
+  padding-inline: clamp(1rem, 2.5vw, 1.75rem);
+}
+
+/* Checklist */
+.kr-row {
+  display: grid;
+  gap: 0.35rem;
+  padding-block: 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+.kr-row:first-child {
+  border-top: 0;
+}
+.kr-row dt {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-family: var(--font-display), sans-serif;
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+.kr-row dt::before {
+  content: "";
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  background: var(--ink) var(--check) center / 16px no-repeat;
+}
+.kr-row dd {
+  max-width: 38rem;
+  padding-left: calc(24px + 0.8rem);
+  color: #2c4157;
+}
+
+/* Services: a blank on the form */
+.kr-trades {
+  padding-top: 0;
+}
+.kr-slip {
+  padding: clamp(1.25rem, 3.5vw, 2.5rem);
+}
+.kr-field-label {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.kr-trade-run {
+  margin-top: 0.75rem;
+  font-family: var(--font-display), sans-serif;
+  font-stretch: 70%;
+  font-weight: 700;
+  font-size: clamp(2rem, 5.4vw, 4.25rem);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+.kr-trade-run a {
+  text-decoration: underline;
+  text-decoration-thickness: 0.07em;
+  text-underline-offset: 0.12em;
+  text-decoration-color: var(--rule);
+  transition: background-color 0.15s;
+}
+.kr-trade-run a:hover {
+  background: var(--sky);
+  text-decoration-color: var(--ink);
+}
+
+/* Professionals band */
+.kr-dark {
+  background: var(--ink);
+  color: var(--paper);
+}
+.kr-pros {
+  padding-top: 1.5rem;
+}
+.kr-pros-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem;
+  padding-block: clamp(2.5rem, 7vw, 5.5rem);
+  align-items: center;
+}
+@media (min-width: 62rem) {
+  .kr-pros-grid {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 4.5rem;
+  }
+}
+.kr-pros-copy {
+  max-width: 34rem;
+  margin-top: 1.25rem;
+  font-size: 1.15rem;
+  color: var(--on-ink-muted);
+}
+.kr-pros-slip {
+  color: var(--ink);
+  max-width: 28rem;
+}
+@media (min-width: 62rem) {
+  .kr-pros-slip {
+    justify-self: end;
+    width: 100%;
+  }
+}
+
+/* Footer */
+.kr-footer {
+  background: var(--paper);
+  border-top: 1px solid var(--ink);
+  padding-block: 2rem;
+}
+.kr-footer-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
+.kr-footer-logo {
+  height: 70px;
+  width: auto;
+}
+.kr-footer-note {
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+/* Work order (hero ticket and the professional's quote slip) */
+.wo {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+}
+.wo-head,
+.wo-body {
+  padding: clamp(1rem, 2.6svh, 1.6rem) clamp(1.1rem, 2.4vw, 1.75rem);
+}
+.wo-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.wo-kicker {
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.wo-title {
+  margin-top: 0.1rem;
+  font-family: var(--font-display), sans-serif;
+  font-stretch: 72%;
+  font-weight: 800;
+  font-size: clamp(1.75rem, 3.2vw, 2.25rem);
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+.wo-facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem 1.25rem;
+  margin-top: 1rem;
+}
+.wo-facts dt {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.wo-facts dd {
+  font-weight: 600;
+  line-height: 1.3;
+}
+.wo-price {
+  font-family: var(--font-display), sans-serif;
+  font-stretch: 80%;
+  font-weight: 800;
+  font-size: 1.4rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.wo-tear {
+  border-top: 2px dashed var(--rule);
+}
+
+.wo-pay {
+  border: 0;
+  min-width: 0;
+}
+.wo-pay legend {
+  padding: 0;
+  margin-bottom: 0.35rem;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.wo-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+}
+.wo-opt {
+  position: relative;
+  display: block;
+}
+.wo-opt input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.wo-opt span {
+  display: block;
+  min-height: 44px;
+  padding: 0.65rem 1rem;
+  text-align: center;
+  font-weight: 700;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.wo-opt input:checked + span {
+  background: var(--ink);
+  color: var(--paper);
+}
+.wo-opt input:focus-visible + span {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.wo-steps {
+  margin-top: clamp(0.75rem, 2svh, 1.25rem);
+}
+.wo-step {
+  position: relative;
+}
+.wo-step::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 34px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--rule);
+}
+.wo-step:last-child::before {
+  display: none;
+}
+.wo-step[data-state="done"]::before {
+  background: var(--ink);
+}
+.wo-step-btn {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.25rem 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wo-dot {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  background: var(--paper);
+  color: var(--paper);
+  transition: background-color 0.2s;
+}
+.wo-step[data-state="done"] .wo-dot {
+  background: var(--ink);
+}
+.wo-step[data-state="active"] .wo-dot {
+  background: var(--sky);
+}
+.wo-step-label {
+  font-family: var(--font-display), sans-serif;
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: 1.25rem;
+  line-height: 1.1;
+}
+.wo-step[data-state="todo"] .wo-step-label {
+  color: var(--muted);
+}
+.wo-step-actor {
+  font-size: 0.9rem;
+  color: var(--muted);
+  text-align: right;
+}
+.wo-detail {
+  margin-top: 0.4rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--rule);
+  min-height: 7.6rem;
+  color: #2c4157;
+}
+@container (min-width: 30rem) {
+  .wo-detail {
+    min-height: 5.4rem;
+  }
+}
+
+.wo-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-top: auto;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--rule);
+}
+.wo-note {
+  flex: 1 1 14rem;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+/* Quote slip: the professional's side of the same job */
+.wo-fields {
+  display: grid;
+  gap: 1rem;
+}
+.wo-field {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px dashed var(--rule);
+}
+.wo-field span {
+  color: var(--muted);
+}
+.wo-field strong {
+  text-align: right;
+}
+.wo-accepted {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 1.4rem;
+  font-weight: 700;
+}
+.wo-accepted::before {
+  content: "";
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  background: var(--sky) var(--check-ink) center / 14px no-repeat;
+}
+
+/* Short screens: tighten so the hero still fits the viewport */
+@media (min-width: 48rem) and (max-height: 800px) {
+  .kr-hero {
+    padding-top: 1rem;
+  }
+  .kr-hero-copy {
+    gap: 1.25rem;
+  }
+  .wo-head,
+  .wo-body {
+    padding-block: 0.8rem;
+  }
+  .wo-facts {
+    margin-top: 0.55rem;
+    gap: 0.3rem 1.25rem;
+  }
+  .wo-steps {
+    margin-top: 0.5rem;
+  }
+  .wo-step-btn {
+    min-height: 40px;
+  }
+  .wo-step::before {
+    top: 31px;
+  }
+  .wo-detail {
+    min-height: 6.6rem;
+  }
+  @container (min-width: 30rem) {
+    .wo-detail {
+      min-height: 4.8rem;
+    }
+  }
+}
+@media (min-width: 48rem) and (max-height: 700px) {
+  .wo-note {
+    display: none;
+  }
+  .wo-foot {
+    justify-content: flex-end;
+  }
+}
+@media (min-width: 64rem) and (max-height: 700px) {
+  .wo-facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .wo-title {
+    font-size: 1.6rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kr *,
+  .kr *::before,
+  .kr *::after {
+    transition-duration: 0.01ms !important;
+    animation: none !important;
+  }
+}
