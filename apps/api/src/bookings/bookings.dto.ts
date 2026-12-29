@@ -1,12 +1,12 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { BookingStatus, EscrowStatus, PaymentMethod } from "@prisma/client";
 import { Transform } from "class-transformer";
-import { IsIn, IsInt, IsOptional, Max, Min } from "class-validator";
+import { IsBoolean, IsIn, IsInt, IsOptional, Max, Min } from "class-validator";
 
 import { blankToUndefined, PageQueryDto } from "../pagination/page-query.dto.js";
 import { FutureDate } from "../validation/future-date.js";
 import { MayBeOmitted, Text } from "../validation/text.js";
-import { BUILT_ACTIONS, type BuiltAction } from "./state-machine.js";
+import { USER_ACTIONS, type UserAction } from "./state-machine.js";
 
 const MAX_PRICE = 10_000_000;
 
@@ -54,6 +54,29 @@ export class CancelBookingDto {
   reason?: string;
 }
 
+export class DisputeBookingDto {
+  @ApiProperty({ type: String, maxLength: 1000, description: "Shown to the professional and to admins" })
+  @Text(1000, { multiline: true })
+  reason!: string;
+}
+
+export const RESOLUTIONS = ["RELEASE", "REFUND"] as const;
+export type Resolution = (typeof RESOLUTIONS)[number];
+
+export class ResolveBookingDto {
+  @ApiProperty({
+    enum: RESOLUTIONS,
+    enumName: "DisputeResolution",
+    description: "RELEASE pays the professional, REFUND pays the customer back",
+  })
+  @IsIn(RESOLUTIONS)
+  resolution!: Resolution;
+
+  @ApiProperty({ type: String, maxLength: 1000, description: "Kept in the audit log. Not shown to either side" })
+  @Text(1000, { multiline: true })
+  note!: string;
+}
+
 export class PayBookingDto {
   @ApiProperty({ enum: PaymentMethod, enumName: "PaymentMethod", description: "ESCROW holds the money until release" })
   @IsIn(Object.values(PaymentMethod))
@@ -71,6 +94,23 @@ export class ListBookingsDto extends PageQueryDto {
   @IsOptional()
   @IsIn(Object.values(BookingStatus), { each: true })
   status?: BookingStatus[];
+}
+
+const toBoolean = ({ value }: { value: unknown }) => {
+  const text = blankToUndefined({ value });
+  return text === "true" ? true : text === "false" ? false : text;
+};
+
+export class AdminListBookingsDto extends ListBookingsDto {
+  @ApiProperty({
+    type: Boolean,
+    required: false,
+    description: "Only bookings with money still held more than 7 days after their date",
+  })
+  @Transform(toBoolean)
+  @IsOptional()
+  @IsBoolean()
+  overdue?: boolean;
 }
 
 const PHONE = "Null until the professional accepts, and again if the booking is cancelled";
@@ -166,12 +206,12 @@ export class BookingResponse {
   disputeReason!: string | null;
 
   @ApiProperty({
-    enum: BUILT_ACTIONS,
+    enum: USER_ACTIONS,
     enumName: "BookingAction",
     isArray: true,
     description: "What the caller can do now. Show buttons from this list",
   })
-  allowedActions!: BuiltAction[];
+  allowedActions!: UserAction[];
 }
 
 export class BookingPage {

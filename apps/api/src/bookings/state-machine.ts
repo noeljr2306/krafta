@@ -15,12 +15,22 @@ export type Action =
   | "dispute"
   | "resolve";
 
-/** Actions that have a route. The others are refused and never listed in `allowedActions`. */
-export const BUILT_ACTIONS = ["accept", "reject", "pay", "work-done", "release", "confirm-cash", "cancel"] as const satisfies Action[];
-export type BuiltAction = (typeof BUILT_ACTIONS)[number];
+/** Actions a person can take, in the order `allowedActions` lists them. The auto-release job has the other one. */
+export const USER_ACTIONS = [
+  "accept",
+  "reject",
+  "pay",
+  "work-done",
+  "release",
+  "confirm-cash",
+  "dispute",
+  "resolve",
+  "cancel",
+] as const satisfies Action[];
+export type UserAction = (typeof USER_ACTIONS)[number];
 
 type Condition = Partial<Pick<Booking, "cashConfirmedByPro" | "cashConfirmedByCustomer" | "workDoneAt">>;
-export type BookingState = Pick<Booking, "status" | "priceQuoted"> & Required<Condition>;
+export type BookingState = Pick<Booking, "status" | "priceQuoted" | "escrowDeadline"> & Required<Condition>;
 
 interface Transition {
   action: Action;
@@ -31,6 +41,8 @@ interface Transition {
   when?: Condition;
   /** The old app could accept a booking without a price. */
   needsPrice?: true;
+  /** The work must be marked done, and the 48 hours after it must be over. */
+  needsDeadlinePassed?: true;
 }
 
 const { PENDING, ACCEPTED, CASH_PENDING, PAID, DISPUTED, REJECTED, COMPLETED, CANCELLED } = BookingStatus;
@@ -62,8 +74,7 @@ export const TRANSITIONS: readonly Transition[] = [
   // Starts the release countdown.
   { action: "work-done", by: PROFESSIONAL, from: PAID, to: PAID, when: { workDoneAt: null } },
   { action: "release", by: CUSTOMER, from: PAID, to: COMPLETED },
-  // Also needs workDoneAt to be set and escrowDeadline to have passed.
-  { action: "auto-release", by: "SYSTEM", from: PAID, to: COMPLETED },
+  { action: "auto-release", by: "SYSTEM", from: PAID, to: COMPLETED, needsDeadlinePassed: true },
 
   { action: "dispute", by: CUSTOMER, from: PAID, to: DISPUTED },
   // The resolution decides between these two: release or refund.
@@ -74,17 +85,23 @@ export const TRANSITIONS: readonly Transition[] = [
 /** The transitions this actor can make now. */
 function available(actor: Actor, booking: BookingState): Transition[] {
   return TRANSITIONS.filter(
-    ({ by, from, when = {}, needsPrice }) =>
+    ({ by, from, when = {}, needsPrice, needsDeadlinePassed }) =>
       by === actor &&
       from === booking.status &&
       (!needsPrice || (booking.priceQuoted ?? 0) > 0) &&
+      (!needsDeadlinePassed || deadlinePassed(booking)) &&
       (Object.keys(when) as (keyof Condition)[]).every((field) => booking[field] === when[field]),
   );
 }
 
+/** The old app set a deadline when the customer paid, so the deadline alone is not enough. */
+function deadlinePassed({ workDoneAt, escrowDeadline }: BookingState): boolean {
+  return workDoneAt !== null && escrowDeadline !== null && escrowDeadline <= new Date();
+}
+
 /** Undefined when the action is not allowed. `to` chooses between transitions that share an action. */
 export function findTransition(
-  action: BuiltAction,
+  action: Action,
   actor: Actor,
   booking: BookingState,
   to?: BookingStatus,
@@ -95,11 +112,18 @@ export function findTransition(
 }
 
 /** Matches the booking only while the transition is still allowed. */
-export function stillAllowed(id: string, { from, when, needsPrice }: Transition): Prisma.BookingWhereInput {
-  return { ...when, id, status: from, ...(needsPrice && { priceQuoted: { gt: 0 } }) };
+export function stillAllowed(id: string, transition: Transition): Prisma.BookingWhereInput {
+  const { from, when, needsPrice, needsDeadlinePassed } = transition;
+  return {
+    ...when,
+    id,
+    status: from,
+    ...(needsPrice && { priceQuoted: { gt: 0 } }),
+    ...(needsDeadlinePassed && { workDoneAt: { not: null }, escrowDeadline: { lte: new Date() } }),
+  };
 }
 
-export function allowedActions(actor: Actor, booking: BookingState): BuiltAction[] {
+export function allowedActions(actor: Actor, booking: BookingState): UserAction[] {
   const actions = new Set(available(actor, booking).map(({ action }) => action));
-  return BUILT_ACTIONS.filter((action) => actions.has(action));
+  return USER_ACTIONS.filter((action) => actions.has(action));
 }

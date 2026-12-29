@@ -5,6 +5,7 @@ import { BookingStatus, type Prisma } from "@prisma/client";
 import request, { type Response } from "supertest";
 
 import type { BookingResponse } from "../src/bookings/bookings.dto.js";
+import { BookingsService } from "../src/bookings/bookings.service.js";
 import { PrismaService } from "../src/prisma/prisma.service.js";
 import { type SignedIn, signUp } from "./support/accounts.js";
 import { race } from "./support/race.js";
@@ -16,7 +17,7 @@ const inDays = (days: number) => new Date(Date.now() + days * DAY);
 const PRICE = 15_000;
 
 type Caller = "customer" | "pro" | "admin" | "otherCustomer" | "otherPro";
-const ACTIONS = ["accept", "reject", "pay", "work-done", "release", "confirm-cash", "cancel"] as const;
+const ACTIONS = ["accept", "reject", "pay", "work-done", "release", "confirm-cash", "dispute", "resolve", "cancel"] as const;
 type Action = (typeof ACTIONS)[number];
 
 describe("bookings", () => {
@@ -57,9 +58,15 @@ describe("bookings", () => {
       .send(body);
   const bodyFor = (action: Action) => {
     if (action === "accept") return { priceQuoted: PRICE, scheduledFor: inDays(2).toISOString() };
+    if (action === "dispute") return { reason: "Not finished" };
+    if (action === "resolve") return { resolution: "RELEASE", note: "Photos show the work" };
     return action === "pay" ? { method: "ESCROW" } : undefined;
   };
-  const act = (caller: Caller, id: string, action: Action) => post(caller, `/${id}/${action}`, bodyFor(action));
+  const act = async (caller: Caller, id: string, action: Action): Promise<Response> =>
+    request(test.app.getHttpServer())
+      .post(`/v1/${action === "resolve" ? "admin/" : ""}bookings/${id}/${action}`)
+      .auth(users[caller].accessToken, { type: "bearer" })
+      .send(bodyFor(action));
 
   const add = (data: Partial<Prisma.BookingUncheckedCreateInput> = {}) =>
     prisma.booking.create({
@@ -146,7 +153,7 @@ describe("bookings", () => {
 
   describe("transitions", () => {
     /** Written out here, so that a mistake in the state machine is caught. */
-    const ALLOWED: Record<BookingStatus, Partial<Record<"customer" | "pro", Partial<Record<Action, BookingStatus>>>>> = {
+    const ALLOWED: Record<BookingStatus, Partial<Record<Caller, Partial<Record<Action, BookingStatus>>>>> = {
       PENDING: { customer: { cancel: "CANCELLED" }, pro: { accept: "ACCEPTED", reject: "REJECTED" } },
       ACCEPTED: { customer: { pay: "PAID", cancel: "CANCELLED" } },
       // The first confirmation leaves the status as it is.
@@ -154,8 +161,8 @@ describe("bookings", () => {
         customer: { "confirm-cash": "CASH_PENDING", cancel: "CANCELLED" },
         pro: { "confirm-cash": "CASH_PENDING" },
       },
-      PAID: { customer: { release: "COMPLETED" }, pro: { "work-done": "PAID" } },
-      DISPUTED: {},
+      PAID: { customer: { release: "COMPLETED", dispute: "DISPUTED" }, pro: { "work-done": "PAID" } },
+      DISPUTED: { admin: { resolve: "COMPLETED" } },
       REJECTED: {},
       COMPLETED: {},
       CANCELLED: {},
@@ -166,13 +173,15 @@ describe("bookings", () => {
       cancel: ["customer", "otherCustomer"],
       pay: ["customer", "otherCustomer"],
       release: ["customer", "otherCustomer"],
+      dispute: ["customer", "otherCustomer"],
+      resolve: ["admin"],
       "work-done": ["pro", "otherPro"],
       "confirm-cash": ["customer", "otherCustomer", "pro", "otherPro"],
     };
     /** A price, and the ledger entry that a paid booking has. */
     const addPriced = async (status: BookingStatus) => {
       const booking = await add({ status, priceQuoted: status === "PENDING" ? null : PRICE });
-      if (status === "PAID") {
+      if (status === "PAID" || status === "DISPUTED") {
         await prisma.ledgerEntry.create({
           data: { bookingId: booking.id, type: "HOLD", amount: PRICE, provider: "simulated", reference: "test" },
         });
@@ -184,7 +193,7 @@ describe("bookings", () => {
     for (const status of Object.values(BookingStatus)) {
       it(`allows only the listed actions on ${status}`, async () => {
         for (const caller of CALLERS) {
-          const targets = caller === "customer" || caller === "pro" ? (ALLOWED[status][caller] ?? {}) : {};
+          const targets = ALLOWED[status][caller] ?? {};
           const seen = await get(caller, `/${(await addPriced(status)).id}`);
           if (caller.startsWith("other")) {
             assertError(seen, 404, "NOT_FOUND");
@@ -211,6 +220,24 @@ describe("bookings", () => {
         }
       });
     }
+
+    it("lets the system release PAID bookings only, and only once they are due", async () => {
+      const past = new Date(Date.now() - 1000);
+      for (const status of Object.values(BookingStatus)) {
+        const { id } = await addPriced(status);
+        const booking = await prisma.booking.update({ where: { id }, data: { workDoneAt: past, escrowDeadline: past } });
+        await test.app.get(BookingsService).releaseDue();
+        if (status === "PAID") assert.equal((await find(id)).status, "COMPLETED");
+        else assert.deepEqual(await find(id), booking, `the system changed ${status}`);
+      }
+      // The old app set a deadline when the customer paid.
+      for (const data of [{ escrowDeadline: past }, { workDoneAt: past, escrowDeadline: inDays(1) }, { workDoneAt: past }]) {
+        const { id } = await addPriced("PAID");
+        const booking = await prisma.booking.update({ where: { id }, data });
+        await test.app.get(BookingsService).releaseDue();
+        assert.deepEqual(await find(id), booking);
+      }
+    });
 
     it("refuses to cancel once either side has confirmed cash", async () => {
       for (const side of [{ cashConfirmedByPro: true }, { cashConfirmedByCustomer: true }]) {

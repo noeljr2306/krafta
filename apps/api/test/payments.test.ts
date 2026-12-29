@@ -77,7 +77,7 @@ describe("payments", () => {
     const paid = (await payEscrow(id)).body as BookingResponse;
     assert.deepEqual([paid.status, paid.paymentMethod, paid.escrowStatus], ["PAID", "ESCROW", "HELD"]);
     assert.equal(paid.escrowDeadline, null, "paying must not start the countdown");
-    assert.deepEqual(paid.allowedActions, ["release"]);
+    assert.deepEqual(paid.allowedActions, ["release", "dispute"]);
     assert.deepEqual(await ledger(id), [{ type: "HOLD", ...entry }]);
 
     await prisma.booking.update({ where: { id }, data: { priceQuoted: PRICE * 2 } });

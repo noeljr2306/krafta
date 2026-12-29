@@ -20,6 +20,7 @@
     "prisma:studio": "npm run prisma:studio -w api --",
     "db:migrate": "npm run db:migrate -w api --",
     "db:convert": "npm run db:convert -w api --",
+    "ledger:check": "npm run ledger:check -w api --",
     "ids:move": "npm run ids:move -w api --",
     "admin:create": "npm run admin:create -w api --",
     "db:seed": "npm run db:seed -w api --",

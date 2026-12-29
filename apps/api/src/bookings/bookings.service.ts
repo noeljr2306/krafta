@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { ApplicationStatus, BookingStatus, EscrowStatus, PaymentMethod, Prisma, Role } from "@prisma/client";
 
 import type { CurrentUserData } from "../auth/decorators.js";
@@ -9,13 +9,14 @@ import { type Money, PaymentsService } from "../payments/payments.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import type {
   AcceptBookingDto,
+  AdminListBookingsDto,
   BookingPage,
   BookingResponse,
   CreateBookingDto,
-  ListBookingsDto,
   PayBookingDto,
+  ResolveBookingDto,
 } from "./bookings.dto.js";
-import { allowedActions, type BuiltAction, findTransition, stillAllowed } from "./state-machine.js";
+import { type Action, type Actor, allowedActions, findTransition, stillAllowed } from "./state-machine.js";
 
 const PERSON = { select: { name: true, image: true, phone: true } } satisfies Prisma.UserDefaultArgs;
 const WITH_PEOPLE = {
@@ -27,17 +28,21 @@ type BookingWithPeople = Prisma.BookingGetPayload<{ include: typeof WITH_PEOPLE 
 /** Statuses in which the two sides do not see each other's phone number. */
 const PHONE_HIDDEN: BookingStatus[] = [BookingStatus.PENDING, BookingStatus.REJECTED, BookingStatus.CANCELLED];
 
-const PAST_TENSE: Record<BuiltAction, string> = {
+const PAST_TENSE: Record<Action, string> = {
   accept: "accepted",
   reject: "rejected",
   cancel: "cancelled",
   pay: "paid",
   "work-done": "marked as done",
   release: "released",
+  "auto-release": "released",
+  dispute: "disputed",
+  resolve: "resolved",
   "confirm-cash": "confirmed as paid in cash",
 };
 
 const HOURS_48 = 48 * 60 * 60 * 1000;
+const DAYS_7 = 7 * 24 * 60 * 60 * 1000;
 
 interface Effects {
   /** The other columns to set. A `status` here replaces the transition's own. */
@@ -48,9 +53,17 @@ interface Effects {
   to?: BookingStatus;
 }
 
+/** Pays the professional and completes the booking. The customer, the job and an admin can all cause it. */
+const RELEASE: Effects = {
+  changes: () => ({ completedAt: new Date(), escrowStatus: EscrowStatus.RELEASED }),
+  then: (_tx, money) => money.release(),
+};
+
 /** The only place that changes a booking's status. */
 @Injectable()
 export class BookingsService {
+  private readonly logger = new Logger(BookingsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly payments: PaymentsService,
@@ -72,12 +85,17 @@ export class BookingsService {
     return toResponse(booking, user.role);
   }
 
-  /** The caller's own bookings, newest first. */
-  async list(user: CurrentUserData, query: ListBookingsDto): Promise<BookingPage> {
+  /** The caller's own bookings, or every booking for an admin. Newest first. */
+  async list(user: CurrentUserData, query: AdminListBookingsDto): Promise<BookingPage> {
     const limit = query.limit ?? DEFAULT_LIMIT;
     const rows = await this.prisma.booking.findMany({
       where: {
-        AND: [visibleTo(user), { status: { in: query.status } }, query.cursor === undefined ? {} : after(query.cursor)],
+        AND: [
+          visibleTo(user),
+          { status: { in: query.status } },
+          query.overdue ? overdue() : {},
+          query.cursor === undefined ? {} : after(query.cursor),
+        ],
       },
       include: WITH_PEOPLE,
       orderBy: [{ requestedAt: "desc" }, { id: "desc" }],
@@ -145,10 +163,60 @@ export class BookingsService {
   }
 
   release(user: CurrentUserData, id: string): Promise<BookingResponse> {
-    return this.act(user, id, "release", {
-      changes: () => ({ completedAt: new Date(), escrowStatus: EscrowStatus.RELEASED }),
-      then: (_tx, money) => money.release(),
+    return this.act(user, id, "release", RELEASE);
+  }
+
+  /** Stops the auto-release until an admin decides. */
+  dispute(user: CurrentUserData, id: string, reason: string): Promise<BookingResponse> {
+    return this.act(user, id, "dispute", {
+      changes: () => ({ disputeReason: reason, escrowStatus: EscrowStatus.DISPUTED }),
     });
+  }
+
+  resolve(admin: CurrentUserData, id: string, { resolution, note }: ResolveBookingDto): Promise<BookingResponse> {
+    const refund = resolution === "REFUND";
+    return this.act(admin, id, "resolve", {
+      to: refund ? BookingStatus.CANCELLED : BookingStatus.COMPLETED,
+      changes: refund
+        ? () => ({ cancelledAt: new Date(), cancelledById: admin.id, escrowStatus: EscrowStatus.REFUNDED })
+        : RELEASE.changes,
+      then: async (tx, money) => {
+        // Before the money moves, so that a decision that cannot be recorded pays nobody.
+        await tx.auditLog.create({
+          data: {
+            ...{ actorId: admin.id, action: "booking.dispute_resolved", targetType: "Booking", targetId: id },
+            details: { resolution, note },
+          },
+        });
+        await (refund ? money.refund() : money.release());
+      },
+    });
+  }
+
+  /**
+   * Releases every booking whose countdown is over. Safe to run in several copies at once: each
+   * booking is checked again as it changes. One that fails is tried again on the next run.
+   */
+  async releaseDue(): Promise<{ released: number; failed: number }> {
+    const due = await this.prisma.booking.findMany({
+      where: { status: BookingStatus.PAID, workDoneAt: { not: null }, escrowDeadline: { lte: new Date() } },
+      select: { id: true },
+      orderBy: { escrowDeadline: "asc" },
+    });
+    const result = { released: 0, failed: 0 };
+    for (const { id } of due) {
+      try {
+        const booking = await this.prisma.booking.findUniqueOrThrow({ where: { id }, include: WITH_PEOPLE });
+        await this.transition("SYSTEM", booking, "auto-release", RELEASE);
+        result.released += 1;
+      } catch (error) {
+        // Someone released or disputed it first. A missing hold also ends here, and is logged by PaymentsService.
+        if (error instanceof ApiException && error.code === "INVALID_TRANSITION") continue;
+        result.failed += 1;
+        this.logger.error({ bookingId: id, err: error }, "Auto-release failed. The next run tries again");
+      }
+    }
+    return result;
   }
 
   /** Records the caller's side. The second confirmation completes the booking. */
@@ -166,15 +234,21 @@ export class BookingsService {
     });
   }
 
+  /** A transition by a signed-in user, on a booking they can see. */
+  private async act(user: CurrentUserData, id: string, action: Action, effects?: Effects): Promise<BookingResponse> {
+    await this.transition(user.role, await this.load(user, id), action, effects);
+    return this.get(user, id);
+  }
+
   /** Makes a transition from the state machine. */
-  private async act(
-    user: CurrentUserData,
-    id: string,
-    action: BuiltAction,
+  private async transition(
+    actor: Actor,
+    booking: BookingWithPeople,
+    action: Action,
     { changes, then, to }: Effects = {},
-  ): Promise<BookingResponse> {
-    const booking = await this.load(user, id);
-    const transition = findTransition(action, user.role, booking, to);
+  ): Promise<void> {
+    const { id } = booking;
+    const transition = findTransition(action, actor, booking, to);
     if (!transition) throw notAllowed(action);
     const data = { status: transition.to, ...changes?.(booking) };
 
@@ -184,7 +258,6 @@ export class BookingsService {
       if (count === 0) throw notAllowed(action);
       await then?.(tx, money, booking);
     });
-    return this.get(user, id);
   }
 
   /** Someone else's booking is reported as missing, so that IDs cannot be probed. */
@@ -209,6 +282,16 @@ function visibleTo({ id, role }: CurrentUserData): Prisma.BookingWhereInput {
   }
 }
 
+/** Money that is still held long after the job, usually because nobody marked it done. */
+function overdue(): Prisma.BookingWhereInput {
+  const before = { lt: new Date(Date.now() - DAYS_7) };
+  return {
+    status: BookingStatus.PAID,
+    // The old app could accept a booking without a date.
+    OR: [{ scheduledFor: before }, { scheduledFor: null, requestedAt: before }],
+  };
+}
+
 function after(cursor: string): Prisma.BookingWhereInput {
   const [requestedAt, id] = decodeCursor(cursor, isBookingCursor);
   return { OR: [{ requestedAt: { lt: requestedAt } }, { requestedAt, id: { lt: id } }] };
@@ -218,7 +301,7 @@ function isBookingCursor(value: unknown): value is [string, string] {
   return Array.isArray(value) && value.length === 2 && isIsoDate(value[0]) && isId(value[1]);
 }
 
-function notAllowed(action: BuiltAction): ApiException {
+function notAllowed(action: Action): ApiException {
   return new ApiException("INVALID_TRANSITION", `This booking cannot be ${PAST_TENSE[action]} now`);
 }
 

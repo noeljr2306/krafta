@@ -109,10 +109,10 @@ Transition rules are in [data-model.md](data-model.md). Every action returns the
 | `POST /bookings/:id/work-done` | Pro | Once. Starts the 48h release countdown |
 | `POST /bookings/:id/release` | Customer | Pays out the amount held |
 | `POST /bookings/:id/confirm-cash` | Customer, Pro | Records the caller's side, once. The second side completes the booking |
-| `POST /bookings/:id/dispute` | Customer | `{ reason }` |
+| `POST /bookings/:id/dispute` | Customer | `PAID` only. `{ reason }`, up to 1,000 characters, shown to the professional. Stops the auto-release |
 | `POST /bookings/:id/review` | Customer | `{ rating, comment }`. Whole number from 1 to 5 |
 
-A booking includes `allowedActions` for the caller, for example `["pay", "cancel"]`. Clients show buttons from this list and do not repeat the rules. It names only actions that already have a route: `accept`, `reject`, `pay`, `work-done`, `release`, `confirm-cash` and `cancel` so far.
+A booking includes `allowedActions` for the caller, for example `["pay", "cancel"]`. Clients show buttons from this list and do not repeat the rules. The possible values are `accept`, `reject`, `pay`, `work-done`, `release`, `confirm-cash`, `dispute`, `resolve` and `cancel`. `resolve` is only for admins, on the admin route below.
 
 **Creating:** `TECHNICIAN_UNAVAILABLE` means the professional is not approved, not active or does not exist.
 
@@ -133,13 +133,15 @@ A booking includes `allowedActions` for the caller, for example `["pay", "cancel
 | `GET /admin/technicians/:id/id-document` | Admin | `{ url, contentType, expiresAt }`. The URL is signed and valid for 5 minutes. Each one issued is recorded in the audit log |
 | `POST /admin/technicians/:id/approve` | Admin | `PENDING` only. Needs a complete profile and ID, otherwise `PROFILE_INCOMPLETE` |
 | `POST /admin/technicians/:id/reject` | Admin | `PENDING` only. `{ reason }`, up to 500 characters, shown to the professional |
-| `GET /admin/bookings` | Admin | `?status=`, `?overdue=true`, `?priced=true` |
-| `POST /admin/bookings/:id/resolve` | Admin | `{ resolution: "RELEASE" \| "REFUND", note }` |
+| `GET /admin/bookings` | Admin | Every booking, newest first. `?status=` as above. `?overdue=true`: still `PAID` more than 7 days after the scheduled date, or after the request if there is none. `?priced=true` comes with session 10 |
+| `POST /admin/bookings/:id/resolve` | Admin | `DISPUTED` only. `{ resolution: "RELEASE" \| "REFUND", note }`. Returns the booking |
 | `GET /admin/users` | Admin | `?q=`, `?role=` |
 | `POST /admin/users/:id/deactivate` | Admin | Not yourself. Refused with `FUNDS_HELD` while the user has money in escrow |
 | `POST /admin/users/:id/reactivate` | Admin | |
 
 Approving and rejecting return `{ id, status, rejectionReason }` and are recorded in the audit log. To remove a professional who is already approved, deactivate their account.
+
+**Resolving:** `RELEASE` pays the professional and gives `COMPLETED`. `REFUND` pays the customer back and gives `CANCELLED`. The note is required, up to 1,000 characters, and kept in the audit log only: neither side sees it. `PAYMENT_PROVIDER_ERROR` means nothing changed and the dispute is still open.
 
 ## Health
 

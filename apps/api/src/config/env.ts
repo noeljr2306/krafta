@@ -1,8 +1,11 @@
 import { plainToInstance, Transform } from "class-transformer";
-import { IsIn, IsInt, IsNotEmpty, IsString, IsUrl, Matches, Max, Min, MinLength, validateSync } from "class-validator";
+import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsString, IsUrl, Matches, Max, Min, MinLength, validateSync } from "class-validator";
 
 import { isLocalHost } from "../database/hosts.js";
 import { PAYMENT_OPERATIONS, type PaymentOperation } from "../payments/payment-provider.js";
+
+/** Anything but true or false is refused, so that a typo cannot switch a job on or off unnoticed. */
+const toBoolean = ({ value }: { value: unknown }) => (value === "true" ? true : value === "false" ? false : value);
 
 const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
 
@@ -66,11 +69,17 @@ export class Env extends StorageEnv {
   @Transform(({ value }) => String(value).split(",").map((item) => item.trim()).filter(Boolean))
   @IsIn(PAYMENT_OPERATIONS, { each: true })
   SIMULATED_PAYMENT_FAILURES: PaymentOperation[] = [];
+
+  /** Lets the job release held money 48 hours after the work was marked done. */
+  @Transform(toBoolean)
+  @IsBoolean({ message: "AUTO_RELEASE_ENABLED must be true or false" })
+  AUTO_RELEASE_ENABLED: boolean = false;
 }
 
 const STORAGE_KEYS = ["S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"];
 const KEYS = [
   ...["NODE_ENV", "PORT", "LOG_LEVEL", "DATABASE_URL", "JWT_SECRET", "TRUST_PROXY", "SIMULATED_PAYMENT_FAILURES"],
+  ...["AUTO_RELEASE_ENABLED"],
   ...STORAGE_KEYS,
 ];
 

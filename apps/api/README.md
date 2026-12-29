@@ -44,6 +44,7 @@ Run from the root with `-w api`, for example `npm test -w api`.
 | `admin:create` | Creates an admin user. See below |
 | `db:seed` | Replaces all data with demo data. Local only |
 | `db:convert` | Converts old data to the new columns. A dry run unless `--apply` is given |
+| `ledger:check` | Lists bookings whose ledger does not match their escrow status. Only reads |
 | `ids:move` | Moves base64 IDs to the bucket. A dry run unless `--apply` is given. See [id-documents.md](../../docs/backend/id-documents.md) |
 | `openapi:export` | Writes `apps/api/openapi.json` (not committed). Needs no database |
 
@@ -70,8 +71,9 @@ Files go to the bucket `krafta-test` in the local store, which the tests create.
 - Request bodies: a DTO class with `class-validator`. Unknown fields are rejected. Use `@Text()` for text and `@MayBeOmitted()` for optional fields that must not be null, both in `src/validation/text.ts`.
 - Lists: extend `PageQueryDto` and use the cursor helpers in `src/pagination`.
 - Public technician data: only through `DirectoryService`, which decides who is visible and which columns are read.
-- Bookings: only `BookingsService` changes a status, using the table in `src/bookings/state-machine.ts`. When an action gets a route, add it to `BUILT_ACTIONS` and it appears in `allowedActions`.
+- Bookings: only `BookingsService` changes a status, using the table in `src/bookings/state-machine.ts`. `allowedActions` comes from the same table.
 - Payments: only `PaymentsService` calls the provider and writes the ledger, inside the transaction that changes the booking. Change the booking first, then move the money. Set `SIMULATED_PAYMENT_FAILURES=hold` to see a payment fail.
+- Scheduled jobs: `AutoReleaseJob` is off unless its variable in `.env` is `true`. It must stay safe when several instances run it at once.
 - ID documents: only through `ObjectStore`. Never return a key or log a signed URL, and write an audit row before giving out a link.
 - Logs: JSON (readable in development) with the request ID, which is also in the `X-Request-Id` response header. Headers, bodies and query strings are not logged, and common secret fields are redacted. Do not put secrets in log messages.
 

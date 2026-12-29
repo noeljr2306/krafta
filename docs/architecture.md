@@ -84,9 +84,11 @@ Every movement is written to an append-only ledger. The simulated provider succe
 **Order of work:** each payment is one database transaction in `PaymentsService`.
 1. Change the booking with a conditional update. This locks the row, so a competing request never reaches the provider.
 2. Call the provider, for at most 10 seconds. If it fails or does not answer, everything is undone and the answer is `PAYMENT_PROVIDER_ERROR`.
-3. Commit. The `RELEASE` entry is written before the provider call, so the unique index stops a second payout before money moves.
+3. Commit. The `RELEASE` or `REFUND` entry is written before the provider call, so the unique index stops a second payout before money moves.
 
-**If the provider succeeds but the commit fails:** the booking is unchanged, and an error is logged with the booking ID and the provider's reference. Trying again sends the same key (`hold:<bookingId>` or `release:<bookingId>`), so the provider repeats its first result and no money moves twice.
+**If the provider succeeds but the commit fails:** the booking is unchanged, and an error is logged with the booking ID and the provider's reference. Trying again sends the same key (`hold:<bookingId>`, `release:<bookingId>` or `refund:<bookingId>`), so the provider repeats its first result and no money moves twice.
+
+**If a release timed out and an admin then refunds:** the provider must refuse to do both. The refund fails, and the admin has to release instead.
 
 **Known gap:** after such a failure, or a hold that timed out, the customer can cancel or choose cash instead of trying again. The hold then stays with the provider and must be refunded by hand. The pending-payment state below closes this, and is required before real money is used.
 

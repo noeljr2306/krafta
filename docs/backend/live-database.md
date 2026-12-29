@@ -82,6 +82,8 @@ Review the exceptions, but do not apply yet.
 | `emails` | At the phase 2 switch | The old login matches capitals exactly |
 | `bookings` | At the phase 3 switch, before the API takes payments | The old app does not write ledger entries |
 
+After applying `bookings`, run `npm run ledger:check -- --confirm-host <database host>`. It must report only the bookings that the conversion listed as exceptions. Correct those before setting `AUTO_RELEASE_ENABLED=true`.
+
 Existing ID documents also move to the bucket at the phase 2 switch: see [id-documents.md](id-documents.md).
 
 Stop writes from the old app first. Take a backup, do a dry run, then add `--apply`. Applying blocks other writes until it finishes, and gives up if it cannot start within 10 seconds. Apply `technicians` before the API accepts any changes to profiles.

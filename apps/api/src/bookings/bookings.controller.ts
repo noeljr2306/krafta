@@ -17,6 +17,7 @@ import {
   BookingResponse,
   CancelBookingDto,
   CreateBookingDto,
+  DisputeBookingDto,
   ListBookingsDto,
   PayBookingDto,
 } from "./bookings.dto.js";
@@ -119,6 +120,19 @@ export class BookingsController {
   @ApiOkResponse({ type: BookingResponse })
   release(@CurrentUser() user: CurrentUserData, @Param("id") id: string): Promise<BookingResponse> {
     return this.bookings.release(user, id);
+  }
+
+  @Post(":id/dispute")
+  @HttpCode(200)
+  @Roles("CUSTOMER")
+  @ApiOperation({ summary: "Dispute a paid booking. The money stays held until an admin decides" })
+  @ApiOkResponse({ type: BookingResponse })
+  dispute(
+    @CurrentUser() user: CurrentUserData,
+    @Param("id") id: string,
+    @Body() body: DisputeBookingDto,
+  ): Promise<BookingResponse> {
+    return this.bookings.dispute(user, id, body.reason);
   }
 
   @Post(":id/confirm-cash")

@@ -46,8 +46,8 @@ A deliverable is done when its criteria pass and its tests are included.
 **Done when:** a file cannot be opened without a valid signed URL, and each admin view is audited.
 
 ## B6. Bookings
-- [ ] All transitions in the state machine, including cancel, work done and dispute resolution
-- [ ] Conditional updates and `allowedActions`
+- [x] All transitions in the state machine, including cancel, work done and dispute resolution
+- [x] Conditional updates and `allowedActions`
 - [x] Filtered lists for customers and professionals
 
 **Done when:** table-driven tests cover every status, action and role combination, and two simultaneous requests cannot both succeed.
@@ -56,7 +56,7 @@ A deliverable is done when its criteria pass and its tests are included.
 - [x] `PaymentProvider` interface and simulated provider, including simulated failures
 - [x] Append-only ledger with unique constraints
 - [x] Cash confirmation from both sides
-- [ ] Auto-release job, every 5 minutes
+- [x] Auto-release job, every 5 minutes. Off until `AUTO_RELEASE_ENABLED=true`
 
 **Done when:** funds are released once at most under concurrent release, dispute and job runs, and each booking's ledger matches its escrow status.
 

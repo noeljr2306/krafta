@@ -1,4 +1,5 @@
 import { type DynamicModule, Module } from "@nestjs/common";
+import { ScheduleModule } from "@nestjs/schedule";
 import { LoggerModule } from "nestjs-pino";
 import type { DestinationStream } from "pino";
 
@@ -23,6 +24,7 @@ export class AppModule {
       imports: [
         ConfigModule.forRoot(env),
         LoggerModule.forRoot(loggerOptions(env, logDestination)),
+        ScheduleModule.forRoot(),
         PrismaModule,
         FilesModule,
         AdminModule,

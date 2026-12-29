@@ -2,6 +2,9 @@
 export const PAYMENT_OPERATIONS = ["hold", "release", "refund"] as const;
 export type PaymentOperation = (typeof PAYMENT_OPERATIONS)[number];
 
+/** In the ledger, for entries made by the data conversion. No provider ever held that money. */
+export const LEGACY_PROVIDER = "legacy";
+
 interface Call {
   /** The same for every attempt at one operation. See `PaymentProvider`. */
   idempotencyKey: string;

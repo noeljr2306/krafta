@@ -1,5 +1,7 @@
 import type { Booking, Prisma, PrismaClient } from "@prisma/client";
 
+import { LEGACY_PROVIDER } from "../payments/payment-provider.js";
+
 export const STEPS = ["technicians", "emails", "bookings"] as const;
 export type Step = (typeof STEPS)[number];
 
@@ -191,7 +193,7 @@ async function convertBookings(tx: Tx, log: Log, apply: boolean): Promise<void> 
 
   const bookings = await tx.booking.findMany({
     where: { OR: [{ status: { in: ["PAID", "DISPUTED", "COMPLETED"] } }, { escrowStatus: { not: "NONE" } }] },
-    include: { ledgerEntries: { select: { type: true } } },
+    include: { ledgerEntries: { select: { type: true, provider: true } } },
     orderBy: { id: "asc" },
   });
 
@@ -210,6 +212,12 @@ async function convertBookings(tx: Tx, log: Log, apply: boolean): Promise<void> 
     }
     const missing = expected.filter(({ type }) => !existing.has(type));
     if (missing.length === 0) continue;
+    const holder = booking.ledgerEntries.find(({ type }) => type === "HOLD")?.provider;
+    if (holder !== undefined && holder !== LEGACY_PROVIDER) {
+      // Settled outside the API. A legacy entry would hide that the provider was never told.
+      log.exceptions.push(`Booking ${booking.id}: ${booking.escrowStatus}, but ${holder} may still hold the money`);
+      continue;
+    }
     if (apply) await tx.ledgerEntry.createMany({ data: missing });
     log.newLedgerEntries += missing.length;
     for (const { type } of missing) count(log, `ledger ${type} entries added`);
@@ -241,7 +249,7 @@ function expectedLedger(booking: Booking, hasHold: boolean): Prisma.LedgerEntryC
   if (settlement && !booking.escrowDeadline && !hasHold) return `${escrowStatus}, but nothing shows that it was paid`;
   if (priceQuoted === null || priceQuoted <= 0) return `${status} without a price`;
 
-  const base = { bookingId: booking.id, amount: priceQuoted, provider: "legacy" };
+  const base = { bookingId: booking.id, amount: priceQuoted, provider: LEGACY_PROVIDER };
   // The old app set the deadline to 48 hours after payment.
   const heldAt = booking.escrowDeadline ? new Date(booking.escrowDeadline.getTime() - HOURS_48) : booking.requestedAt;
   const hold = { ...base, type: "HOLD" as const, createdAt: heldAt };

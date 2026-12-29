@@ -17,8 +17,12 @@ export interface TestApp {
   logs: Record<string, unknown>[];
 }
 
-/** Starts the real app against `databaseUrl`, plus any controllers a test needs. */
-export async function createTestApp(databaseUrl: string, controllers: Type[] = []): Promise<TestApp> {
+/** Starts the real app against `databaseUrl`, plus any controllers and settings a test needs. */
+export async function createTestApp(
+  databaseUrl: string,
+  controllers: Type[] = [],
+  settings: Record<string, string> = {},
+): Promise<TestApp> {
   const logs: Record<string, unknown>[] = [];
   const env = parseEnv({
     NODE_ENV: "test",
@@ -28,6 +32,7 @@ export async function createTestApp(databaseUrl: string, controllers: Type[] = [
     ...TEST_STORAGE,
     // Lets a test choose its client address with X-Forwarded-For.
     TRUST_PROXY: "1",
+    ...settings,
   });
   const destination = { write: (line: string) => void logs.push(JSON.parse(line) as Record<string, unknown>) };
 

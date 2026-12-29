@@ -3,20 +3,22 @@ import { LedgerEntryType, type Prisma } from "@prisma/client";
 
 import { ApiException } from "../errors/api-exception.js";
 import { PrismaService } from "../prisma/prisma.service.js";
-import { type PaymentOperation, PaymentProvider } from "./payment-provider.js";
+import { LEGACY_PROVIDER, type PaymentOperation, PaymentProvider } from "./payment-provider.js";
 
 const PROVIDER_TIMEOUT = 10_000;
 /** Long enough to wait for another request's provider call, and then make one. */
 const TRANSACTION_TIMEOUT = 30_000;
 
-/** Entries made by the data conversion, for money the provider never held. */
-const LEGACY_PROVIDER = "legacy";
+type Settlement = Exclude<PaymentOperation, "hold">;
+const ENTRY_TYPE = { release: LedgerEntryType.RELEASE, refund: LedgerEntryType.REFUND } as const;
 
 /** Moves one booking's money, inside the transaction that changes its status. */
 export interface Money {
   hold(amount: number): Promise<void>;
   /** Pays out the amount that was held. */
   release(): Promise<void>;
+  /** Returns the amount that was held to the customer. */
+  refund(): Promise<void>;
 }
 
 /**
@@ -37,6 +39,10 @@ export class PaymentsService {
 
   /** `work` must change the booking before it moves money. That locks the row, so only one request gets that far. */
   async transaction<T>(bookingId: string, work: (tx: Prisma.TransactionClient, money: Money) => Promise<T>): Promise<T> {
+    const settle = async (tx: Prisma.TransactionClient, operation: Settlement) => {
+      const reference = await this.settle(tx, bookingId, operation);
+      if (reference !== null) moved.push({ operation, reference });
+    };
     const moved: { operation: PaymentOperation; reference: string }[] = [];
     try {
       return await this.prisma.$transaction(
@@ -49,10 +55,8 @@ export class PaymentsService {
                 data: { bookingId, type: LedgerEntryType.HOLD, amount, provider: this.provider.name, reference },
               });
             },
-            release: async () => {
-              const reference = await this.release(tx, bookingId);
-              if (reference !== null) moved.push({ operation: "release", reference });
-            },
+            release: () => settle(tx, "release"),
+            refund: () => settle(tx, "refund"),
           }),
         { timeout: TRANSACTION_TIMEOUT },
       );
@@ -72,21 +76,25 @@ export class PaymentsService {
   }
 
   /** Returns the reference of the hold, or null when the provider was not involved. */
-  private async release(tx: Prisma.TransactionClient, bookingId: string): Promise<string | null> {
+  private async settle(
+    tx: Prisma.TransactionClient,
+    bookingId: string,
+    operation: Settlement,
+  ): Promise<string | null> {
     const hold = await tx.ledgerEntry.findFirst({ where: { bookingId, type: LedgerEntryType.HOLD } });
     if (!hold) {
-      this.logger.error({ bookingId }, "Release refused: the ledger has no hold for this booking");
+      this.logger.error({ bookingId, operation }, "Refused: the ledger has no hold for this booking");
       throw new ApiException("INVALID_TRANSITION", "There is no record of money held for this booking");
     }
     const { amount, provider, reference } = hold;
 
     // Before the call, so that the unique index stops a second payout while no money has moved.
-    await tx.ledgerEntry.create({ data: { bookingId, type: LedgerEntryType.RELEASE, amount, provider, reference } });
+    await tx.ledgerEntry.create({ data: { bookingId, type: ENTRY_TYPE[operation], amount, provider, reference } });
     if (provider === LEGACY_PROVIDER) return null;
 
-    await this.call("release", bookingId, async () => {
-      if (provider !== this.provider.name || !reference) throw new Error(`Cannot release a hold made by ${provider}`);
-      await this.provider.release({ idempotencyKey: `release:${bookingId}`, reference, amount });
+    await this.call(operation, bookingId, async () => {
+      if (provider !== this.provider.name || !reference) throw new Error(`Cannot ${operation} a hold made by ${provider}`);
+      await this.provider[operation]({ idempotencyKey: `${operation}:${bookingId}`, reference, amount });
     });
     return reference;
   }

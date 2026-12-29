@@ -6,11 +6,12 @@ import { promisify } from "node:util";
 
 import { PrismaClient } from "@prisma/client";
 
+import { checkLedger } from "../src/database/check-ledger.js";
 import { type ConversionReport, convertData, STEPS } from "../src/database/convert.js";
 import { createEmptyDatabase, createTestDatabase, runPrisma } from "./support/test-database.js";
 
 const BASELINE = "20261223090000_baseline";
-const baselineSql = () => readFile(`prisma/migrations/${BASELINE}/migration.sql`, "utf8");
+const migrationSql = (name: string) => readFile(`prisma/migrations/${name}/migration.sql`, "utf8");
 
 async function runSql(prisma: PrismaClient, sql: string): Promise<void> {
   const statements = sql.replace(/^--.*$/gm, "").split(";");
@@ -79,7 +80,7 @@ describe("migrating and converting an old database", () => {
   before(async () => {
     url = await createEmptyDatabase("old_schema");
     prisma = new PrismaClient({ datasourceUrl: url });
-    await runSql(prisma, await baselineSql());
+    await runSql(prisma, await migrationSql(BASELINE));
     await runSql(prisma, OLD_DATA);
     // The same two commands as for the live database.
     await runPrisma(url, "migrate", "resolve", "--applied", BASELINE);
@@ -190,6 +191,27 @@ describe("migrating and converting an old database", () => {
     assert.equal(exceptions.length, 6);
     assert.deepEqual(await snapshot(prisma), before);
     assert.match(await runPrisma(url, "migrate", "deploy"), /No pending migrations/);
+  });
+
+  it("leaves a booking for review when the old app settled money that a provider holds", async () => {
+    const { id } = await prisma.booking.create({
+      data: {
+        ...{ customerId: "customer", technicianId: "verified", description: "d", address: "a", priceQuoted: 100 },
+        ...{ status: "COMPLETED", escrowStatus: "RELEASED", paymentMethod: "ESCROW", escrowDeadline: new Date() },
+        ledgerEntries: { create: { type: "HOLD", amount: 100, provider: "simulated", reference: "r" } },
+      },
+    });
+    const { changes, exceptions } = await convertData(prisma, ["bookings"], { apply: true });
+    assert.deepEqual(changes, {});
+    assert.ok(exceptions.includes(`Booking ${id}: RELEASED, but simulated may still hold the money`));
+    assert.equal(await prisma.ledgerEntry.count({ where: { bookingId: id } }), 1);
+  });
+
+  it("passes the ledger check afterwards, except for the listed exceptions", async () => {
+    const { exceptions } = await convertData(prisma, ["bookings"], { apply: false });
+    const { problems } = await checkLedger(prisma);
+    const ids = (lines: string[]) => [...new Set(lines.map((line) => line.split(":")[0]))].sort();
+    assert.deepEqual(ids(problems), ids(exceptions));
   });
 
   it("keeps what the API decided after the conversion", async () => {

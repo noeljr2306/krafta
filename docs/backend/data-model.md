@@ -13,7 +13,7 @@ Schema: `apps/api/prisma/schema.prisma`, changed only through migrations. Column
 | `Booking` | `escrowStatus` becomes an enum: `NONE`, `HELD`, `DISPUTED`, `RELEASED`, `REFUNDED` |
 | `RefreshSession` (new) | `userId`, `tokenHash`, `previousTokenHash`, `rotatedAt`, `expiresAt`, `revokedAt`, `device` |
 | `LedgerEntry` (new) | `bookingId`, `type` (`HOLD`, `RELEASE`, `REFUND`), `amount`, `provider`, `reference`, `createdAt` |
-| `AuditLog` (new) | `actorId`, `action`, `targetType`, `targetId`, `details`, `createdAt`. Actions so far: `data.converted`, `technician.approved`, `technician.rejected`, `technician.id_document_viewed`, `technician.id_document_moved` |
+| `AuditLog` (new) | `actorId`, `action`, `targetType`, `targetId`, `details`, `createdAt`. Actions so far: `data.converted`, `technician.approved`, `technician.rejected`, `technician.id_document_viewed`, `technician.id_document_moved`, `booking.dispute_resolved` |
 | `Account`, `Session`, `VerificationToken` | Drop in phase 4 |
 
 Indexes: `Booking(customerId, status)`, `Booking(technicianId, status)`, `Booking(status, escrowDeadline)`, `Technician(applicationStatus, city)`.
@@ -29,6 +29,7 @@ Run by `npm run db:convert`; see [live-database.md](live-database.md) for when t
 - `PAID` and `DISPUTED` bookings get a `HOLD` entry. Released bookings get `HOLD` and `RELEASE`; refunded ones get `HOLD` and `REFUND`. These entries have the provider `legacy`.
 - `PAID` bookings with escrow `NONE` become `HELD`.
 - Listed for manual review, with no ledger entries: rows without a price, `COMPLETED` escrow bookings with escrow `NONE`, released or refunded bookings with no `escrowDeadline` or `HOLD` entry (the old app sets it on every payment, but could settle an unpaid booking), and rows whose status and escrow contradict each other.
+- Also listed: settled bookings whose `HOLD` is with a real provider but have no `RELEASE` or `REFUND`. The old app settled them, so the provider may still hold the money.
 - Existing `PAID` bookings have no `workDoneAt`, so they are not auto-released until the professional marks the work done.
 
 ## Booking state machine
@@ -58,9 +59,25 @@ Statuses are unchanged from the current schema. Anything not listed is refused w
 ### Concurrency
 - Change status with a conditional update (`WHERE id = ? AND status = ?`). If no row changes, return `INVALID_TRANSITION`.
 - Write the status and ledger entry in one transaction. The provider is called inside it; see [architecture.md](../architecture.md#payments).
-- A release uses the amount and provider of the `HOLD`. If that provider is `legacy`, only the ledger entry is written, because no provider holds the money.
+- A release or refund uses the amount and provider of the `HOLD`. If that provider is `legacy`, only the ledger entry is written, because no provider holds the money.
 - A partial unique index allows one `HOLD` per booking, and one `RELEASE` or `REFUND`. It is the last guard against paying twice.
 - Cash confirmations lock the booking row, so two simultaneous confirmations still complete it.
 
+### Auto-release
+A job in the API runs every 5 minutes when `AUTO_RELEASE_ENABLED=true`. It is off by default. Several API instances can run it at once: the conditional update lets only one release each booking. A booking that fails is logged and tried again on the next run.
+
+Turn it on only after the switch to the API (phase 3), and after `npm run ledger:check` reports no problems.
+
+### Checking the ledger
+`npm run ledger:check` lists every booking whose ledger, escrow status and status do not agree, and fails if there are any. It only reads. A database on another machine needs `-- --confirm-host <host>`.
+
+| Escrow status | Booking status | Ledger |
+|---|---|---|
+| `NONE` | Not `PAID` or `DISPUTED`. `COMPLETED` only for cash | Nothing |
+| `HELD` | `PAID` | `HOLD` |
+| `DISPUTED` | `DISPUTED` | `HOLD` |
+| `RELEASED` | `COMPLETED` | `HOLD` and `RELEASE`, same amount, provider and reference |
+| `REFUNDED` | `CANCELLED` | `HOLD` and `REFUND`, the same |
+
 ### Open question
-If a professional never marks the work done and the customer does nothing, the money stays held. The first version should show admins `PAID` bookings more than 7 days past their scheduled date. An automatic rule can follow.
+If a professional never marks the work done and the customer does nothing, the money stays held. For now, admins see `PAID` bookings more than 7 days past their scheduled date with `GET /admin/bookings?overdue=true`. An automatic rule can follow.

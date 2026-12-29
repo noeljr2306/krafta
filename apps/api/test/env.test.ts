@@ -30,6 +30,7 @@ describe("parseEnv", () => {
       ...STORAGE,
       S3_REGION: "us-east-1",
       SIMULATED_PAYMENT_FAILURES: [],
+      AUTO_RELEASE_ENABLED: false,
     });
     assert.equal(parseEnv({ ...REQUIRED, PORT: "8080" }).PORT, 8080);
   });
@@ -40,6 +41,14 @@ describe("parseEnv", () => {
     assert.deepEqual(parse("hold, release"), ["hold", "release"]);
     assert.deepEqual(parse(""), []);
     assert.throws(() => parse("hold,steal"), /SIMULATED_PAYMENT_FAILURES/);
+  });
+
+  it("turns a job on only for exactly true", () => {
+    for (const name of ["AUTO_RELEASE_ENABLED"] as const) {
+      const parse = (value: string) => parseEnv({ ...REQUIRED, [name]: value })[name];
+      assert.deepEqual([parse("true"), parse("false"), parse("")], [true, false, false]);
+      for (const value of ["1", "yes", "TRUE"]) assert.throws(() => parse(value), new RegExp(`${name} must be true or false`));
+    }
   });
 
   it("names a missing or empty variable", () => {
