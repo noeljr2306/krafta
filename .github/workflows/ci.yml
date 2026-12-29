@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main, backend]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: Lint, types and generated client
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      # Fails when the API changed but packages/api-client was not generated again.
+      - run: npm run client:check
+
+  # Includes a check that the migrations produce exactly schema.prisma.
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run services:up
+      - run: npm test
+
+  journey:
+    name: Migrate, seed, and book through the client
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: cp apps/api/.env.example apps/api/.env
+      - run: npm run services:up
+      - run: npm run db:migrate
+      - run: npm run db:seed
+      - run: npm run build -w api
+      - name: Start the API
+        run: |
+          NODE_ENV=development npm run start -w api > api.log 2>&1 &
+          curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-all-errors http://localhost:4000/v1/health
+      - run: npm run example -w @krafta/api-client
+      - if: failure()
+        run: cat api.log
