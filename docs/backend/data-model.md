@@ -62,6 +62,7 @@ Statuses are unchanged from the current schema. Anything not listed is refused w
 - A release or refund uses the amount and provider of the `HOLD`. If that provider is `legacy`, only the ledger entry is written, because no provider holds the money.
 - A partial unique index allows one `HOLD` per booking, and one `RELEASE` or `REFUND`. It is the last guard against paying twice.
 - Cash confirmations lock the booking row, so two simultaneous confirmations still complete it.
+- A review locks the professional's row, then recalculates `averageRating` and `reviewCount` from all their reviews in the same transaction. The unique `bookingId` stops a second review.
 
 ### Auto-release
 A job in the API runs every 5 minutes when `AUTO_RELEASE_ENABLED=true`. It is off by default. Several API instances can run it at once: the conditional update lets only one release each booking. A booking that fails is logged and tried again on the next run.

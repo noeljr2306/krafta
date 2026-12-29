@@ -146,6 +146,17 @@ export class BookingTechnician {
   phone!: string | null;
 }
 
+export class BookingReview {
+  @ApiProperty({ type: "integer", minimum: 1, maximum: 5 })
+  rating!: number;
+
+  @ApiProperty({ type: String })
+  comment!: string;
+
+  @ApiProperty({ type: Date })
+  createdAt!: Date;
+}
+
 /** What the two participants and admins see. Never add an email. */
 export class BookingResponse {
   @ApiProperty({ type: String })
@@ -204,6 +215,9 @@ export class BookingResponse {
 
   @ApiProperty({ type: String, nullable: true })
   disputeReason!: string | null;
+
+  @ApiProperty({ type: BookingReview, nullable: true, description: "Null until the customer reviews the booking" })
+  review!: BookingReview | null;
 
   @ApiProperty({
     enum: USER_ACTIONS,

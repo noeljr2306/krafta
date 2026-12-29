@@ -3,7 +3,7 @@ import { ApplicationStatus, BookingStatus, EscrowStatus, PaymentMethod, Prisma, 
 
 import type { CurrentUserData } from "../auth/decorators.js";
 import { ApiException } from "../errors/api-exception.js";
-import { decodeCursor, encodeCursor, isId, isIsoDate } from "../pagination/cursor.js";
+import { decodeCursor, encodeCursor, isDateCursor, isId } from "../pagination/cursor.js";
 import { DEFAULT_LIMIT } from "../pagination/page-query.dto.js";
 import { type Money, PaymentsService } from "../payments/payments.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -22,6 +22,7 @@ const PERSON = { select: { name: true, image: true, phone: true } } satisfies Pr
 const WITH_PEOPLE = {
   customer: PERSON,
   technician: { select: { title: true, user: PERSON } },
+  review: { select: { rating: true, comment: true, createdAt: true } },
 } satisfies Prisma.BookingInclude;
 type BookingWithPeople = Prisma.BookingGetPayload<{ include: typeof WITH_PEOPLE }>;
 
@@ -293,12 +294,8 @@ function overdue(): Prisma.BookingWhereInput {
 }
 
 function after(cursor: string): Prisma.BookingWhereInput {
-  const [requestedAt, id] = decodeCursor(cursor, isBookingCursor);
+  const [requestedAt, id] = decodeCursor(cursor, isDateCursor);
   return { OR: [{ requestedAt: { lt: requestedAt } }, { requestedAt, id: { lt: id } }] };
-}
-
-function isBookingCursor(value: unknown): value is [string, string] {
-  return Array.isArray(value) && value.length === 2 && isIsoDate(value[0]) && isId(value[1]);
 }
 
 function notAllowed(action: Action): ApiException {
@@ -334,6 +331,7 @@ function toResponse(booking: BookingWithPeople, role: Role): BookingResponse {
     cancelledAt: booking.cancelledAt,
     cancelReason: booking.cancelReason,
     disputeReason: booking.disputeReason,
+    review: booking.review,
     allowedActions: allowedActions(role, booking),
   };
 }

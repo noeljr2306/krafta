@@ -69,9 +69,10 @@ Files go to the bucket `krafta-test` in the local store, which the tests create.
 - Access: every route needs an access token. Use `@Public()` to open one, `@Roles("ADMIN")` to limit it, and `@RequireActive()` where a deactivated user must be stopped at once, such as payments. Admin routes always check this. `@CurrentUser()` gives the caller.
 - Rate limits: `src/auth/rate-limiter.ts`. Behind a reverse proxy, set `TRUST_PROXY` to the number of proxies, or every client shares one address.
 - Request bodies: a DTO class with `class-validator`. Unknown fields are rejected. Use `@Text()` for text and `@MayBeOmitted()` for optional fields that must not be null, both in `src/validation/text.ts`.
-- Lists: extend `PageQueryDto` and use the cursor helpers in `src/pagination`.
+- Lists: extend `PageQueryDto` and use the helpers in `src/pagination`: `newest-first.ts` for lists ordered by `createdAt`, otherwise `cursor.ts`.
 - Public technician data: only through `DirectoryService`, which decides who is visible and which columns are read.
-- Bookings: only `BookingsService` changes a status, using the table in `src/bookings/state-machine.ts`. `allowedActions` comes from the same table.
+- Bookings: only `BookingsService` changes a status, using the table in `src/bookings/state-machine.ts`. `allowedActions` comes from the same file.
+- Reviews: only `ReviewsService` writes a review, and the rating and count on a profile.
 - Payments: only `PaymentsService` calls the provider and writes the ledger, inside the transaction that changes the booking. Change the booking first, then move the money. Set `SIMULATED_PAYMENT_FAILURES=hold` to see a payment fail.
 - Scheduled jobs: `AutoReleaseJob` and `IdRetentionJob`, each off unless its variable in `.env` is `true`. They must stay safe when several instances run them at once.
 - ID documents: only through `ObjectStore`. Never return a key or log a signed URL, and write an audit row before giving out a link.

@@ -61,8 +61,8 @@ A deliverable is done when its criteria pass and its tests are included.
 **Done when:** funds are released once at most under concurrent release, dispute and job runs, and each booking's ledger matches its escrow status.
 
 ## B8. Reviews
-- [ ] One review per completed booking, by its customer
-- [ ] Rating recalculated in the same transaction
+- [x] One review per completed booking, by its customer
+- [x] Rating recalculated in the same transaction
 
 **Done when:** duplicate and simultaneous reviews leave the rating and count correct.
 

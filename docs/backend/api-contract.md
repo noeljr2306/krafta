@@ -61,7 +61,7 @@ Refresh errors: `SESSION_REVOKED` (ended, expired, or an old token was reused) a
 |---|---|---|
 | `GET /technicians` | Public | Approved and active only. Filters: `q`, `category`, `city`, `area`, `minRating`. `sort`: `rating` (default) or `newest` |
 | `GET /technicians/:id` | Public | Approved and active only, otherwise 404 |
-| `GET /technicians/:id/reviews` | Public | Reviewer's first name only. Built with B8 |
+| `GET /technicians/:id/reviews` | Public | Newest first: `{ id, rating, comment, customerName, createdAt }`, with the first name only. 404 for a hidden profile |
 | `GET /technicians/me` | Pro | The public shape plus `status`, `rejectionReason`, `submittedAt` and `missingFields` |
 | `PATCH /technicians/me` | Pro | `{ title?, bio?, skills?, categories?, city?, area?, baseRate?, hourlyRate? }` |
 | `POST /technicians/me/id-document` | Pro | Multipart upload in the field `file`: JPEG, PNG or PDF, up to 5 MB. Returns the same as `GET /technicians/me` |
@@ -110,15 +110,17 @@ Transition rules are in [data-model.md](data-model.md). Every action returns the
 | `POST /bookings/:id/release` | Customer | Pays out the amount held |
 | `POST /bookings/:id/confirm-cash` | Customer, Pro | Records the caller's side, once. The second side completes the booking |
 | `POST /bookings/:id/dispute` | Customer | `PAID` only. `{ reason }`, up to 1,000 characters, shown to the professional. Stops the auto-release |
-| `POST /bookings/:id/review` | Customer | `{ rating, comment }`. Whole number from 1 to 5 |
+| `POST /bookings/:id/review` | Customer | `COMPLETED` only, once. `{ rating, comment }`: a whole number from 1 to 5, and up to 1,000 characters, both public |
 
-A booking includes `allowedActions` for the caller, for example `["pay", "cancel"]`. Clients show buttons from this list and do not repeat the rules. The possible values are `accept`, `reject`, `pay`, `work-done`, `release`, `confirm-cash`, `dispute`, `resolve` and `cancel`. `resolve` is only for admins, on the admin route below.
+A booking includes `allowedActions` for the caller, for example `["pay", "cancel"]`. Clients show buttons from this list and do not repeat the rules. The possible values are `accept`, `reject`, `pay`, `work-done`, `release`, `confirm-cash`, `dispute`, `resolve`, `cancel` and `review`. `resolve` is only for admins, on the admin route below.
 
 **Creating:** `TECHNICIAN_UNAVAILABLE` means the professional is not approved, not active or does not exist.
 
 **Accepting:** the price is a whole number from 1 to 10,000,000. Without a future date from either side, the answer is `VALIDATION_FAILED` for `scheduledFor`.
 
 **Paying:** a booking that the old app accepted without a price cannot be paid, only cancelled. `PAYMENT_PROVIDER_ERROR` means the booking has not changed, and trying again never charges twice. A release is refused with `INVALID_TRANSITION` if the ledger has no `HOLD` for the booking.
+
+**Reviewing:** a second review gives `ALREADY_REVIEWED`, and a booking that is not completed `INVALID_TRANSITION`. A booking includes its `review` as `{ rating, comment, createdAt }`, or null. Reviews cannot be changed.
 
 **Dates** sent to the API must be in the future and include a time zone, such as `Z` or `+01:00`.
 

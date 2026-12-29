@@ -12,6 +12,7 @@ import { FilesModule } from "./files/files.module.js";
 import { HealthModule } from "./health/health.module.js";
 import { loggerOptions } from "./logging/logger-options.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
+import { ReviewsModule } from "./reviews/reviews.module.js";
 import { TechniciansModule } from "./technicians/technicians.module.js";
 import { UsersModule } from "./users/users.module.js";
 
@@ -31,6 +32,7 @@ export class AppModule {
         AuthModule,
         BookingsModule,
         HealthModule,
+        ReviewsModule,
         TechniciansModule,
         UsersModule,
       ],

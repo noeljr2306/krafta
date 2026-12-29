@@ -31,3 +31,8 @@ export function isIsoDate(value: unknown): value is string {
   const date = new Date(value);
   return !Number.isNaN(date.getTime()) && date.toISOString() === value;
 }
+
+/** For lists ordered by a date and then the ID. */
+export function isDateCursor(value: unknown): value is [date: string, id: string] {
+  return Array.isArray(value) && value.length === 2 && isIsoDate(value[0]) && isId(value[1]);
+}

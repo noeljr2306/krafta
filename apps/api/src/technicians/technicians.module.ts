@@ -9,5 +9,6 @@ import { OwnProfileController, TechniciansController } from "./technicians.contr
 @Module({
   controllers: [OwnProfileController, TechniciansController],
   providers: [DirectoryService, IdDocumentsService, IdRetentionJob, ProfilesService],
+  exports: [DirectoryService],
 })
 export class TechniciansModule {}

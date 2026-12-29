@@ -15,7 +15,10 @@ export type Action =
   | "dispute"
   | "resolve";
 
-/** Actions a person can take, in the order `allowedActions` lists them. The auto-release job has the other one. */
+/**
+ * Actions a person can take, in the order `allowedActions` lists them. The auto-release job has the other one.
+ * `review` is not a transition: it leaves the booking as it is, and belongs to ReviewsService.
+ */
 export const USER_ACTIONS = [
   "accept",
   "reject",
@@ -26,7 +29,8 @@ export const USER_ACTIONS = [
   "dispute",
   "resolve",
   "cancel",
-] as const satisfies Action[];
+  "review",
+] as const satisfies (Action | "review")[];
 export type UserAction = (typeof USER_ACTIONS)[number];
 
 type Condition = Partial<Pick<Booking, "cashConfirmedByPro" | "cashConfirmedByCustomer" | "workDoneAt">>;
@@ -123,7 +127,13 @@ export function stillAllowed(id: string, transition: Transition): Prisma.Booking
   };
 }
 
-export function allowedActions(actor: Actor, booking: BookingState): UserAction[] {
-  const actions = new Set(available(actor, booking).map(({ action }) => action));
+interface Circumstances {
+  /** Null until the customer reviews the booking. */
+  review: object | null;
+}
+
+export function allowedActions(actor: Actor, booking: BookingState & Circumstances): UserAction[] {
+  const actions = new Set<Action | "review">(available(actor, booking).map(({ action }) => action));
+  if (actor === CUSTOMER && booking.status === COMPLETED && !booking.review) actions.add("review");
   return USER_ACTIONS.filter((action) => actions.has(action));
 }

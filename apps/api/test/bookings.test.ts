@@ -17,7 +17,7 @@ const inDays = (days: number) => new Date(Date.now() + days * DAY);
 const PRICE = 15_000;
 
 type Caller = "customer" | "pro" | "admin" | "otherCustomer" | "otherPro";
-const ACTIONS = ["accept", "reject", "pay", "work-done", "release", "confirm-cash", "dispute", "resolve", "cancel"] as const;
+const ACTIONS = ["accept", "reject", "pay", "work-done", "release", "confirm-cash", "dispute", "resolve", "cancel", "review"] as const;
 type Action = (typeof ACTIONS)[number];
 
 describe("bookings", () => {
@@ -60,6 +60,7 @@ describe("bookings", () => {
     if (action === "accept") return { priceQuoted: PRICE, scheduledFor: inDays(2).toISOString() };
     if (action === "dispute") return { reason: "Not finished" };
     if (action === "resolve") return { resolution: "RELEASE", note: "Photos show the work" };
+    if (action === "review") return { rating: 5, comment: "Tidy work" };
     return action === "pay" ? { method: "ESCROW" } : undefined;
   };
   const act = async (caller: Caller, id: string, action: Action): Promise<Response> =>
@@ -164,7 +165,7 @@ describe("bookings", () => {
       PAID: { customer: { release: "COMPLETED", dispute: "DISPUTED" }, pro: { "work-done": "PAID" } },
       DISPUTED: { admin: { resolve: "COMPLETED" } },
       REJECTED: {},
-      COMPLETED: {},
+      COMPLETED: { customer: { review: "COMPLETED" } },
       CANCELLED: {},
     };
     const ROLE_FOR: Record<Action, Caller[]> = {
@@ -174,6 +175,7 @@ describe("bookings", () => {
       pay: ["customer", "otherCustomer"],
       release: ["customer", "otherCustomer"],
       dispute: ["customer", "otherCustomer"],
+      review: ["customer", "otherCustomer"],
       resolve: ["admin"],
       "work-done": ["pro", "otherPro"],
       "confirm-cash": ["customer", "otherCustomer", "pro", "otherPro"],
@@ -347,6 +349,7 @@ describe("bookings", () => {
     let ids: string[];
 
     before(async () => {
+      await prisma.review.deleteMany();
       await prisma.ledgerEntry.deleteMany();
       await prisma.booking.deleteMany();
       const at = (hour: number) => new Date(Date.UTC(2026, 0, 1, hour));
