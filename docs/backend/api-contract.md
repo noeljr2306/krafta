@@ -120,6 +120,8 @@ A booking includes `allowedActions` for the caller, for example `["pay", "cancel
 
 **Paying:** a booking that the old app accepted without a price cannot be paid, only cancelled. `PAYMENT_PROVIDER_ERROR` means the booking has not changed, and trying again never charges twice. A release is refused with `INVALID_TRANSITION` if the ledger has no `HOLD` for the booking.
 
+If the professional has been deactivated, both methods answer `TECHNICIAN_UNAVAILABLE` and `pay` is not in `allowedActions`. The customer can still cancel.
+
 **Reviewing:** a second review gives `ALREADY_REVIEWED`, and a booking that is not completed `INVALID_TRANSITION`. A booking includes its `review` as `{ rating, comment, createdAt }`, or null. Reviews cannot be changed.
 
 **Dates** sent to the API must be in the future and include a time zone, such as `Z` or `+01:00`.
@@ -130,20 +132,22 @@ A booking includes `allowedActions` for the caller, for example `["pay", "cancel
 
 | Method and path | Access | Notes |
 |---|---|---|
-| `GET /admin/stats` | Admin | Users, technicians, bookings, open disputes |
-| `GET /admin/technicians` | Admin | `?status=PENDING` |
+| `GET /admin/stats` | Admin | `{ users, technicians, bookings, openDisputes }`. Deactivated accounts are not counted |
+| `GET /admin/technicians` | Admin | Every professional, newest first. `?status=PENDING` is the verification queue. The shape of `GET /technicians/me` plus `userId`, `email`, `phone`, `createdAt` and `deactivatedAt` |
 | `GET /admin/technicians/:id/id-document` | Admin | `{ url, contentType, expiresAt }`. The URL is signed and valid for 5 minutes. Each one issued is recorded in the audit log |
 | `POST /admin/technicians/:id/approve` | Admin | `PENDING` only. Needs a complete profile and ID, otherwise `PROFILE_INCOMPLETE` |
 | `POST /admin/technicians/:id/reject` | Admin | `PENDING` only. `{ reason }`, up to 500 characters, shown to the professional |
-| `GET /admin/bookings` | Admin | Every booking, newest first. `?status=` as above. `?overdue=true`: still `PAID` more than 7 days after the scheduled date, or after the request if there is none. `?priced=true` comes with session 10 |
+| `GET /admin/bookings` | Admin | Every booking, newest first. `?status=` as above. `?overdue=true`: still `PAID` more than 7 days after the scheduled date, or after the request if there is none. `?priced=true`: only those with a price |
 | `POST /admin/bookings/:id/resolve` | Admin | `DISPUTED` only. `{ resolution: "RELEASE" \| "REFUND", note }`. Returns the booking |
-| `GET /admin/users` | Admin | `?q=`, `?role=` |
-| `POST /admin/users/:id/deactivate` | Admin | Not yourself. Refused with `FUNDS_HELD` while the user has money in escrow |
-| `POST /admin/users/:id/reactivate` | Admin | |
+| `GET /admin/users` | Admin | Newest first, deactivated ones included. `?role=`, and `?q=`: every word must appear in the name or email. `{ id, name, email, role, image, phone, createdAt, deactivatedAt }` |
+| `POST /admin/users/:id/deactivate` | Admin | Returns the user. Not yourself (`FORBIDDEN`). Refused with `FUNDS_HELD` while the user has money in escrow |
+| `POST /admin/users/:id/reactivate` | Admin | Returns the user, who must sign in again |
 
 Approving and rejecting return `{ id, status, rejectionReason }` and are recorded in the audit log. To remove a professional who is already approved, deactivate their account.
 
 **Resolving:** `RELEASE` pays the professional and gives `COMPLETED`. `REFUND` pays the customer back and gives `CANCELLED`. The note is required, up to 1,000 characters, and kept in the audit log only: neither side sees it. `PAYMENT_PROVIDER_ERROR` means nothing changed and the dispute is still open.
+
+**Deactivating:** ends every session and hides a professional's profile and reviews. Nothing is deleted: bookings, reviews and ratings stay. `FUNDS_HELD` counts `PAID` and `DISPUTED` bookings on either side, in `details.bookings`. Bookings without held money stay open. An account that is already in the wanted state gives `INVALID_TRANSITION`. Both actions are recorded in the audit log.
 
 ## Health
 

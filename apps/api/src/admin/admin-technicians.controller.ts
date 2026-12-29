@@ -1,20 +1,37 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Query } from "@nestjs/common";
 import { ApiBearerAuth, ApiDefaultResponse, ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
 
 import { CurrentUser, type CurrentUserData, Roles } from "../auth/decorators.js";
 import { ErrorResponse } from "../errors/error-response.dto.js";
-import { IdDocumentLink, RejectTechnicianDto, VerificationDecision } from "./admin.dto.js";
+import { AdminListsService } from "./admin-lists.service.js";
+import {
+  AdminListTechniciansDto,
+  AdminTechnicianPage,
+  IdDocumentLink,
+  RejectTechnicianDto,
+  VerificationDecision,
+} from "./admin.dto.js";
 import { VerificationService } from "./verification.service.js";
 
 @ApiTags("admin")
 @ApiBearerAuth()
 @ApiDefaultResponse({ type: ErrorResponse })
 @Roles("ADMIN")
-@Controller("admin/technicians/:id")
+@Controller("admin/technicians")
 export class AdminTechniciansController {
-  constructor(private readonly verification: VerificationService) {}
+  constructor(
+    private readonly lists: AdminListsService,
+    private readonly verification: VerificationService,
+  ) {}
 
-  @Get("id-document")
+  @Get()
+  @ApiOperation({ summary: "Every professional, newest first. `status=PENDING` is the verification queue" })
+  @ApiOkResponse({ type: AdminTechnicianPage })
+  list(@Query() query: AdminListTechniciansDto): Promise<AdminTechnicianPage> {
+    return this.lists.technicians(query);
+  }
+
+  @Get(":id/id-document")
   @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "A link to the ID document, valid for 5 minutes. Recorded in the audit log" })
   @ApiOkResponse({ type: IdDocumentLink })
@@ -22,7 +39,7 @@ export class AdminTechniciansController {
     return this.verification.idDocumentLink(admin.id, id);
   }
 
-  @Post("approve")
+  @Post(":id/approve")
   @HttpCode(200)
   @ApiOperation({ summary: "Approve a pending professional" })
   @ApiOkResponse({ type: VerificationDecision })
@@ -30,7 +47,7 @@ export class AdminTechniciansController {
     return this.verification.approve(admin.id, id);
   }
 
-  @Post("reject")
+  @Post(":id/reject")
   @HttpCode(200)
   @ApiOperation({ summary: "Reject a pending professional, with a reason" })
   @ApiOkResponse({ type: VerificationDecision })

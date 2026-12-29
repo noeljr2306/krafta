@@ -13,7 +13,7 @@ export const BLANK_PROFILE = {
 } satisfies Prisma.TechnicianCreateWithoutUserInput;
 
 /** Fields a professional must fill in before an admin can verify them. */
-export function missingFields(profile: Technician & { user: { name: string | null } }): RequiredField[] {
+export function missingFields(profile: Omit<Technician, "idDocument"> & { user: { name: string | null } }): RequiredField[] {
   const present: Record<RequiredField, boolean> = {
     name: Boolean(profile.user.name?.trim()),
     title: Boolean(profile.title.trim()),

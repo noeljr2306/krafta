@@ -111,6 +111,12 @@ export class AdminListBookingsDto extends ListBookingsDto {
   @IsOptional()
   @IsBoolean()
   overdue?: boolean;
+
+  @ApiProperty({ type: Boolean, required: false, description: "Only bookings that have a price" })
+  @Transform(toBoolean)
+  @IsOptional()
+  @IsBoolean()
+  priced?: boolean;
 }
 
 const PHONE = "Null until the professional accepts, and again if the booking is cancelled";

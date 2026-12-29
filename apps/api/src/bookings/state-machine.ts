@@ -130,10 +130,13 @@ export function stillAllowed(id: string, transition: Transition): Prisma.Booking
 interface Circumstances {
   /** Null until the customer reviews the booking. */
   review: object | null;
+  technician: { user: { deactivatedAt: Date | null } };
 }
 
 export function allowedActions(actor: Actor, booking: BookingState & Circumstances): UserAction[] {
   const actions = new Set<Action | "review">(available(actor, booking).map(({ action }) => action));
+  // Paying checks this again, with the account locked.
+  if (booking.technician.user.deactivatedAt) actions.delete("pay");
   if (actor === CUSTOMER && booking.status === COMPLETED && !booking.review) actions.add("review");
   return USER_ACTIONS.filter((action) => actions.has(action));
 }

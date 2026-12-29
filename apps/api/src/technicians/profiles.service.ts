@@ -7,7 +7,8 @@ import { BLANK_PROFILE, missingFields } from "./profile.js";
 import type { OwnProfile, TechnicianStats, UpdateProfileDto } from "./technicians.dto.js";
 
 const WITH_USER = { user: { select: { name: true, image: true } } } satisfies Prisma.TechnicianInclude;
-type Profile = Prisma.TechnicianGetPayload<{ include: typeof WITH_USER }>;
+/** Without the old base64 column, which can be megabytes. */
+type Profile = Omit<Prisma.TechnicianGetPayload<{ include: typeof WITH_USER }>, "idDocument">;
 
 /** Statuses in which a profile can be submitted and its ID document changed. */
 export const SUBMITTABLE: ApplicationStatus[] = [ApplicationStatus.DRAFT, ApplicationStatus.REJECTED];
@@ -86,7 +87,7 @@ function notSubmittable(): ApiException {
   return new ApiException("INVALID_TRANSITION", "Only a draft or rejected profile can be submitted");
 }
 
-function toOwnProfile(profile: Profile): OwnProfile {
+export function toOwnProfile(profile: Profile): OwnProfile {
   return {
     id: profile.id,
     name: profile.user.name,

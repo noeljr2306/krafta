@@ -21,7 +21,7 @@ import { type Action, type Actor, allowedActions, findTransition, stillAllowed }
 const PERSON = { select: { name: true, image: true, phone: true } } satisfies Prisma.UserDefaultArgs;
 const WITH_PEOPLE = {
   customer: PERSON,
-  technician: { select: { title: true, user: PERSON } },
+  technician: { select: { title: true, user: { select: { ...PERSON.select, deactivatedAt: true } } } },
   review: { select: { rating: true, comment: true, createdAt: true } },
 } satisfies Prisma.BookingInclude;
 type BookingWithPeople = Prisma.BookingGetPayload<{ include: typeof WITH_PEOPLE }>;
@@ -95,6 +95,7 @@ export class BookingsService {
           visibleTo(user),
           { status: { in: query.status } },
           query.overdue ? overdue() : {},
+          query.priced ? { priceQuoted: { not: null } } : {},
           query.cursor === undefined ? {} : after(query.cursor),
         ],
       },
@@ -143,13 +144,17 @@ export class BookingsService {
       return this.act(user, id, "pay", {
         to: BookingStatus.CASH_PENDING,
         changes: () => ({ paymentMethod: PaymentMethod.CASH }),
+        then: (tx, _money, booking) => lockActiveAccounts(tx, booking),
       });
     }
     return this.act(user, id, "pay", {
       to: BookingStatus.PAID,
       changes: () => ({ paymentMethod: PaymentMethod.ESCROW, escrowStatus: EscrowStatus.HELD }),
       // The price is only set on accepting, so it cannot have changed since the booking was read.
-      then: (_tx, money, { priceQuoted }) => money.hold(priceQuoted ?? 0),
+      then: async (tx, money, booking) => {
+        await lockActiveAccounts(tx, booking);
+        await money.hold(booking.priceQuoted ?? 0);
+      },
     });
   }
 
@@ -291,6 +296,25 @@ function overdue(): Prisma.BookingWhereInput {
     // The old app could accept a booking without a date.
     OR: [{ scheduledFor: before }, { scheduledFor: null, requestedAt: before }],
   };
+}
+
+/**
+ * Refuses a payment when either side is deactivated. The lock makes a deactivation wait for the payment and
+ * then find the money, or the payment wait for the deactivation. Without it both could succeed.
+ */
+async function lockActiveAccounts(tx: Prisma.TransactionClient, booking: BookingWithPeople): Promise<void> {
+  const { customerId, technicianId } = booking;
+  const accounts = await tx.$queryRaw<{ id: string; deactivatedAt: Date | null }[]>`
+    SELECT id, "deactivatedAt" FROM "User"
+    WHERE id = ${customerId} OR id = (SELECT "userId" FROM "Technician" WHERE id = ${technicianId})
+    ORDER BY id FOR SHARE`;
+  const deactivated = accounts.filter(({ deactivatedAt }) => deactivatedAt !== null);
+  if (deactivated.some(({ id }) => id === customerId)) {
+    throw new ApiException("ACCOUNT_DEACTIVATED", "This account is deactivated");
+  }
+  if (deactivated.length > 0) {
+    throw new ApiException("TECHNICIAN_UNAVAILABLE", "This professional is no longer active, so the booking cannot be paid");
+  }
 }
 
 function after(cursor: string): Prisma.BookingWhereInput {

@@ -13,7 +13,7 @@ Schema: `apps/api/prisma/schema.prisma`, changed only through migrations. Column
 | `Booking` | `escrowStatus` becomes an enum: `NONE`, `HELD`, `DISPUTED`, `RELEASED`, `REFUNDED` |
 | `RefreshSession` (new) | `userId`, `tokenHash`, `previousTokenHash`, `rotatedAt`, `expiresAt`, `revokedAt`, `device` |
 | `LedgerEntry` (new) | `bookingId`, `type` (`HOLD`, `RELEASE`, `REFUND`), `amount`, `provider`, `reference`, `createdAt` |
-| `AuditLog` (new) | `actorId`, `action`, `targetType`, `targetId`, `details`, `createdAt`. Actions so far: `data.converted`, `technician.approved`, `technician.rejected`, `technician.id_document_viewed`, `technician.id_document_moved`, `technician.id_document_deleted`, `booking.dispute_resolved` |
+| `AuditLog` (new) | `actorId`, `action`, `targetType`, `targetId`, `details`, `createdAt`. Actions so far: `data.converted`, `technician.approved`, `technician.rejected`, `technician.id_document_viewed`, `technician.id_document_moved`, `technician.id_document_deleted`, `booking.dispute_resolved`, `user.deactivated`, `user.reactivated` |
 | `Account`, `Session`, `VerificationToken` | Drop in phase 4 |
 
 Indexes: `Booking(customerId, status)`, `Booking(technicianId, status)`, `Booking(status, escrowDeadline)`, `Technician(applicationStatus, city)`.
@@ -42,8 +42,8 @@ Statuses are unchanged from the current schema. Anything not listed is refused w
 | `PENDING` | `ACCEPTED` | Professional | Price above 0 and a future date are both required |
 | `PENDING` | `REJECTED` | Professional | |
 | `PENDING`, `ACCEPTED` | `CANCELLED` | Customer | |
-| `ACCEPTED` | `PAID` | Customer | Price above 0. Provider hold succeeds. Ledger `HOLD`, escrow `HELD` |
-| `ACCEPTED` | `CASH_PENDING` | Customer | Price above 0 |
+| `ACCEPTED` | `PAID` | Customer | Price above 0, and both accounts active. Provider hold succeeds. Ledger `HOLD`, escrow `HELD` |
+| `ACCEPTED` | `CASH_PENDING` | Customer | Price above 0, and both accounts active |
 | `CASH_PENDING` | `CANCELLED` | Customer | Neither side has confirmed cash |
 | `CASH_PENDING` | `COMPLETED` | Both | On the second confirmation. No ledger entry |
 | `PAID` | `COMPLETED` | Customer | Allowed at any time. Ledger `RELEASE`, escrow `RELEASED` |
@@ -62,6 +62,7 @@ Statuses are unchanged from the current schema. Anything not listed is refused w
 - A release or refund uses the amount and provider of the `HOLD`. If that provider is `legacy`, only the ledger entry is written, because no provider holds the money.
 - A partial unique index allows one `HOLD` per booking, and one `RELEASE` or `REFUND`. It is the last guard against paying twice.
 - Cash confirmations lock the booking row, so two simultaneous confirmations still complete it.
+- Paying locks both users' rows, and so does deactivating one of them. Whichever is second sees the first, so a deactivated user never has money held.
 - A review locks the professional's row, then recalculates `averageRating` and `reviewCount` from all their reviews in the same transaction. The unique `bookingId` stops a second review.
 
 ### Auto-release

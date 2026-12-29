@@ -67,9 +67,9 @@ A deliverable is done when its criteria pass and its tests are included.
 **Done when:** duplicate and simultaneous reviews leave the rating and count correct.
 
 ## B9. Admin
-- [ ] Stats, verification queue, dispute list, overdue escrow list, user search
-- [ ] Deactivate and reactivate users; deactivation is refused while money is held
-- [ ] Audit log for every admin write
+- [x] Stats, verification queue, dispute list, overdue escrow list, user search
+- [x] Deactivate and reactivate users; deactivation is refused while money is held
+- [x] Audit log for every admin write
 
 **Done when:** a user with past bookings can be deactivated, loses access, disappears from search, and their history remains.
 
