@@ -45,7 +45,7 @@ interface Transition {
   when?: Condition;
   /** The old app could accept a booking without a price. */
   needsPrice?: true;
-  /** The work must be marked done, and the 48 hours after it must be over. */
+  /** The work must be marked done, and its release deadline must have passed. */
   needsDeadlinePassed?: true;
 }
 
@@ -75,7 +75,7 @@ export const TRANSITIONS: readonly Transition[] = [
   { action: "confirm-cash", by: CUSTOMER, from: CASH_PENDING, to: COMPLETED, when: { cashConfirmedByCustomer: false } },
   { action: "confirm-cash", by: PROFESSIONAL, from: CASH_PENDING, to: COMPLETED, when: { cashConfirmedByPro: false } },
 
-  // Starts the release countdown.
+  // Sets the release deadline.
   { action: "work-done", by: PROFESSIONAL, from: PAID, to: PAID, when: { workDoneAt: null } },
   { action: "release", by: CUSTOMER, from: PAID, to: COMPLETED },
   { action: "auto-release", by: "SYSTEM", from: PAID, to: COMPLETED, needsDeadlinePassed: true },

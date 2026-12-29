@@ -116,7 +116,7 @@ export class BookingsController {
   @Post(":id/work-done")
   @HttpCode(200)
   @Roles("PROFESSIONAL")
-  @ApiOperation({ summary: "Mark the work done, which starts the 48-hour release countdown" })
+  @ApiOperation({ summary: "Mark the work done. The money can be released 48 hours later, or 48 hours after `scheduledFor` if that is later" })
   @ApiOkResponse({ type: BookingResponse })
   @ApiErrors("NOT_FOUND", "INVALID_TRANSITION")
   workDone(@CurrentUser() user: CurrentUserData, @Param("id") id: string): Promise<BookingResponse> {

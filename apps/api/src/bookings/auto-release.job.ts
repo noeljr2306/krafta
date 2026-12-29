@@ -4,7 +4,7 @@ import { Cron, CronExpression } from "@nestjs/schedule";
 import { Env } from "../config/env.js";
 import { BookingsService } from "./bookings.service.js";
 
-/** Releases held money 48 hours after the work was marked done. Does nothing unless AUTO_RELEASE_ENABLED is true. */
+/** Releases held money once the deadline set by marking the work done has passed. Does nothing unless AUTO_RELEASE_ENABLED is true. */
 @Injectable()
 export class AutoReleaseJob {
   private readonly logger = new Logger(AutoReleaseJob.name);

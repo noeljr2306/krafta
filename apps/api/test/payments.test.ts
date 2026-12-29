@@ -6,6 +6,7 @@ import request, { type Response } from "supertest";
 
 import type { BookingResponse } from "../src/bookings/bookings.dto.js";
 import { Env } from "../src/config/env.js";
+import { type Message, Notifier } from "../src/notifications/notifier.js";
 import { PaymentProvider } from "../src/payments/payment-provider.js";
 import { SimulatedPaymentProvider } from "../src/payments/simulated-provider.js";
 import { PrismaService } from "../src/prisma/prisma.service.js";
@@ -293,6 +294,55 @@ describe("payments", () => {
 
     assertError(await post(pro, id, "work-done"), 409, "INVALID_TRANSITION");
     assert.deepEqual((await find(id)).escrowDeadline, escrowDeadline);
+  });
+
+  it("counts the 48 hours from the scheduled time when the work is marked done before it", async () => {
+    const paid = { status: "PAID", escrowStatus: "HELD" } as const;
+    const scheduledFor = new Date(Date.now() + 14 * 24 * HOUR);
+    const early = await add({ ...paid, scheduledFor });
+    assert.equal((await post(pro, early.id, "work-done")).status, 200);
+    assert.equal((await find(early.id)).escrowDeadline?.getTime(), scheduledFor.getTime() + 48 * HOUR);
+
+    const late = await add({ ...paid, scheduledFor: new Date(Date.now() - HOUR) });
+    assert.equal((await post(pro, late.id, "work-done")).status, 200);
+    const { workDoneAt, escrowDeadline } = await find(late.id);
+    assert.equal(escrowDeadline?.getTime(), (workDoneAt?.getTime() ?? 0) + 48 * HOUR);
+  });
+
+  it("finishes a payment, and its email, that is running when the server stops", async () => {
+    const stopping = await createTestApp(databaseUrl);
+    await stopping.app.listen(0);
+    const sent: string[] = [];
+    mock.method(stopping.app.get(Notifier, { strict: false }), "send", ({ subject }: Message) => {
+      sent.push(subject);
+      return Promise.resolve();
+    });
+    const { id } = await add({});
+    let finish = (): void => undefined;
+    const started = new Promise<void>((start) => {
+      mock.method(stopping.app.get(PaymentProvider), "hold", async () => {
+        start();
+        await new Promise<void>((done) => (finish = done));
+        return { reference: "slow" };
+      });
+    });
+    const paying = fetch(`${await stopping.app.getUrl()}/v1/bookings/${id}/pay`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${customer.accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ method: "ESCROW" }),
+    });
+    await started;
+    const closing = stopping.app.close();
+    // Long enough for the hooks that run before the server has finished its requests.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    finish();
+    const res = await paying;
+    assert.equal(res.status, 200, await res.text());
+    await closing;
+    assert.equal((await find(id)).status, "PAID");
+    assert.equal((await ledger(id)).length, 1);
+    // Preparing the email reads the database, so it must still be connected.
+    assert.deepEqual(sent, ["Your customer has paid"]);
   });
 
   it("releases converted holds without the provider, and refuses when nothing was held", async () => {

@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy } from "@nestjs/common";
+import { Injectable, type OnApplicationShutdown } from "@nestjs/common";
 import { PrismaClient } from "@prisma/client";
 
 import { Env } from "../config/env.js";
@@ -8,7 +8,7 @@ import { Env } from "../config/env.js";
  * itself unhealthy while the database is down.
  */
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleDestroy {
+export class PrismaService extends PrismaClient implements OnApplicationShutdown {
   constructor(env: Env) {
     super({
       datasourceUrl: env.DATABASE_URL,
@@ -17,7 +17,8 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
     });
   }
 
-  async onModuleDestroy(): Promise<void> {
+  /** Not `onModuleDestroy`, which runs while requests are still open: disconnecting undoes their transactions. */
+  async onApplicationShutdown(): Promise<void> {
     await this.$disconnect();
   }
 }

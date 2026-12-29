@@ -114,6 +114,8 @@ describe("notifications", () => {
     await act(customer, id, "pay", { method: "ESCROW" });
     assert.deepEqual(await take(), [`${PRO}: Your customer has paid`]);
     await act(pro, id, "work-done");
+    await settled();
+    assert.match(sent[0]?.text ?? "", /Sign in before \w+day.+ to release the payment/);
     assert.deepEqual(await take(), [`${CUSTOMER}: Your job was marked as done`]);
     await act(customer, id, "release");
     assert.deepEqual(await take(), [`${PRO}: Your payment was released`]);
@@ -231,7 +233,7 @@ describe("notifications", () => {
     await started;
 
     let closed = false;
-    const closing = test.app.get(NotificationsService, { strict: false }).onModuleDestroy().then(() => (closed = true));
+    const closing = test.app.get(NotificationsService, { strict: false }).onApplicationShutdown().then(() => (closed = true));
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(closed, false);
     finish();

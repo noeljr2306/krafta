@@ -167,13 +167,17 @@ export class BookingsService {
     });
   }
 
-  /** Starts the release countdown. The status stays PAID. */
+  /**
+   * Sets when the money can be released: 48 hours from now, or from the scheduled time if that is later, so
+   * that the customer can still dispute after the visit. The status stays PAID.
+   */
   workDone(user: CurrentUserData, id: string): Promise<BookingResponse> {
     return this.act(user, id, "work-done", {
       event: "work-done",
-      changes: () => {
+      changes: ({ scheduledFor }) => {
         const workDoneAt = new Date();
-        return { workDoneAt, escrowDeadline: new Date(workDoneAt.getTime() + HOURS_48) };
+        const start = Math.max(workDoneAt.getTime(), scheduledFor?.getTime() ?? 0);
+        return { workDoneAt, escrowDeadline: new Date(start + HOURS_48) };
       },
     });
   }

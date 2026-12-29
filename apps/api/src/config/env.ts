@@ -84,7 +84,7 @@ export class Env extends StorageEnv {
   @IsIn(PAYMENT_OPERATIONS, { each: true })
   SIMULATED_PAYMENT_FAILURES: PaymentOperation[] = [];
 
-  /** Lets the job release held money 48 hours after the work was marked done. */
+  /** Lets the job release held money 48 hours after the work was marked done, or after the scheduled time if later. */
   @Transform(toBoolean)
   @IsBoolean({ message: "AUTO_RELEASE_ENABLED must be true or false" })
   AUTO_RELEASE_ENABLED: boolean = false;

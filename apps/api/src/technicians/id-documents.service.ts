@@ -41,7 +41,9 @@ export class IdDocumentsService {
     try {
       await this.store.put(key, file, contentTypeOf(key));
     } catch (error) {
-      this.logger.error({ err: error }, "Could not store an ID document");
+      this.logger.error({ key, err: error }, "Could not store an ID document");
+      // The store may have saved it although its answer was lost.
+      await this.discard(key);
       throw new ApiException("SERVICE_UNAVAILABLE", "The file could not be stored. Try again later");
     }
 

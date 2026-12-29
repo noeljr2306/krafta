@@ -52,7 +52,7 @@ Statuses are unchanged from the current schema. Anything not listed is refused w
 | `DISPUTED` | `COMPLETED` | Admin | Ledger `RELEASE`, escrow `RELEASED` |
 | `DISPUTED` | `CANCELLED` | Admin | Ledger `REFUND`, escrow `REFUNDED` |
 
-**Work done:** on a `PAID` booking the professional can mark the work done once. This sets `workDoneAt` and `escrowDeadline = workDoneAt + 48h`. The status stays `PAID`.
+**Work done:** on a `PAID` booking the professional can mark the work done once. This sets `workDoneAt` and `escrowDeadline` to 48 hours after `workDoneAt`, or after `scheduledFor` if that is later, so the money is never released automatically before the visit. The status stays `PAID`.
 
 `REJECTED`, `COMPLETED` and `CANCELLED` are final.
 

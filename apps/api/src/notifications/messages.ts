@@ -20,6 +20,7 @@ export interface BookingFacts {
   professional: string | null;
   priceQuoted: number | null;
   scheduledFor: Date | null;
+  escrowDeadline: Date | null;
 }
 
 const naira = (amount: number | null) => (amount === null ? "The payment" : `NGN ${amount.toLocaleString("en-NG")}`);
@@ -59,9 +60,10 @@ const BOOKING_MESSAGES: Record<BookingEvent, Partial<Record<Audience, (facts: Bo
     ],
   },
   "work-done": {
-    customer: ({ professional }) => [
+    customer: ({ professional, escrowDeadline }) => [
       "Your job was marked as done",
-      `${professional ?? "The professional"} has marked the work as done. Sign in within 48 hours to release the payment, ` +
+      `${professional ?? "The professional"} has marked the work as done. Sign in ` +
+        `${escrowDeadline ? `before ${date(escrowDeadline)}` : "within 48 hours"} to release the payment, ` +
         "or to raise a dispute if something is wrong. After that the payment can be released automatically.",
     ],
   },

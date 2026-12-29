@@ -1,4 +1,4 @@
-import { Injectable, Logger, type OnApplicationShutdown, type OnModuleDestroy } from "@nestjs/common";
+import { Injectable, Logger, type OnApplicationShutdown } from "@nestjs/common";
 import { Role } from "@prisma/client";
 
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -18,7 +18,7 @@ type Context = { event: string } & ({ bookingId: string } | { technicianId: stri
  * throws: a message that cannot be sent is logged, and the change it is about stays.
  */
 @Injectable()
-export class NotificationsService implements OnModuleDestroy, OnApplicationShutdown {
+export class NotificationsService implements OnApplicationShutdown {
   private readonly logger = new Logger(NotificationsService.name);
   private readonly pending = new Set<Promise<void>>();
 
@@ -34,7 +34,7 @@ export class NotificationsService implements OnModuleDestroy, OnApplicationShutd
         this.prisma.booking.findUniqueOrThrow({
           where: { id: bookingId },
           select: {
-            ...{ id: true, priceQuoted: true, scheduledFor: true },
+            ...{ id: true, priceQuoted: true, scheduledFor: true, escrowDeadline: true },
             customer: { select: PERSON },
             technician: { select: { user: { select: PERSON } } },
           },
@@ -70,12 +70,7 @@ export class NotificationsService implements OnModuleDestroy, OnApplicationShutd
     while (this.pending.size > 0) await Promise.all(this.pending);
   }
 
-  /** While the database is still connected. */
-  onModuleDestroy(): Promise<void> {
-    return this.settled();
-  }
-
-  /** Again, for requests that finished while the server was closing. */
+  /** After the last request. PrismaModule is global, so Nest disconnects the database after this. */
   onApplicationShutdown(): Promise<void> {
     return this.settled();
   }

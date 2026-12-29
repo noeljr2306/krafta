@@ -42,10 +42,25 @@ export async function moveIds(
       else report.moved += 1;
     } catch (error) {
       // Only the name: a message could repeat part of the document.
-      report.failures.push(`Technician ${id}: ${error instanceof Error ? error.name : "unknown error"}`);
+      const copy = error instanceof UnfinishedCopy ? `, may have left a copy at ${error.key}` : "";
+      const cause = error instanceof UnfinishedCopy ? error.cause : error;
+      report.failures.push(`Technician ${id}: ${cause instanceof Error ? cause.name : "unknown error"}${copy}`);
     }
   }
   return report;
+}
+
+/**
+ * The upload was tried, but the row was not finished. The copy is not deleted here: another copy of this
+ * script uses the same key, and may have just finished the row with it. Running again reuses the file.
+ */
+class UnfinishedCopy extends Error {
+  constructor(
+    readonly key: string,
+    cause: unknown,
+  ) {
+    super("The ID was not moved", { cause });
+  }
 }
 
 /** Returns why the row was left alone, or nothing if it was moved. */
@@ -69,13 +84,30 @@ async function moveOne(
   if (!apply) return undefined;
 
   const key = idDocumentKey(sha256(`${id}:${sha256(file)}`), extension);
+  try {
+    return await copyAndSave(prisma, store, id, row.idDocument, file, key);
+  } catch (error) {
+    throw new UnfinishedCopy(key, error);
+  }
+}
+
+async function copyAndSave(
+  prisma: PrismaClient,
+  store: Pick<ObjectStore, "put" | "get" | "delete">,
+  id: string,
+  idDocument: string,
+  file: Buffer,
+  key: string,
+): Promise<string | undefined> {
   await store.put(key, file, contentTypeOf(key));
-  if (sha256(await store.get(key)) !== sha256(file)) return "the stored file does not match, base64 ID left unchanged";
+  if (sha256(await store.get(key)) !== sha256(file)) {
+    return `the stored file at ${key} does not match, base64 ID left unchanged`;
+  }
 
   const saved = await prisma.$transaction(async (tx) => {
     // Conditional, so that an ID uploaded or changed in the meantime is not overwritten.
     const { count } = await tx.technician.updateMany({
-      where: { id, idDocumentKey: null, idDocument: row.idDocument },
+      where: { id, idDocumentKey: null, idDocument },
       data: { idDocumentKey: key, idDocumentUploadedAt: new Date(), idDocument: null },
     });
     if (count === 0) return false;

@@ -119,7 +119,7 @@ describe("ids:move", () => {
     // Uploaded, but stopped before the row was changed.
     const get = (key: string) => (key.endsWith(".jpg") ? Promise.reject(new Error("lost")) : store.get(key));
     const first = await moveIds(prisma, storeWith({ put, get }), { apply: true });
-    assert.deepEqual([first.moved, first.failures], [1, ["Technician a: Error"]]);
+    assert.deepEqual([first.moved, first.failures], [1, [`Technician a: Error, may have left a copy at ${keys[0]}`]]);
     assert.equal((await row("a")).idDocument, dataUrl(JPEG));
 
     const second = await moveIds(prisma, storeWith({ put }), { apply: true });

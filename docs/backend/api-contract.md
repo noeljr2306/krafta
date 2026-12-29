@@ -108,7 +108,7 @@ Transition rules are in [data-model.md](data-model.md). Every action returns the
 | `POST /bookings/:id/reject` | Pro | |
 | `POST /bookings/:id/cancel` | Customer | `{ reason? }` |
 | `POST /bookings/:id/pay` | Customer | `{ method: "ESCROW" \| "CASH" }`. Escrow gives `PAID`, cash gives `CASH_PENDING` |
-| `POST /bookings/:id/work-done` | Pro | Once. Starts the 48h release countdown |
+| `POST /bookings/:id/work-done` | Pro | Once. Sets `escrowDeadline` to 48h from now, or from `scheduledFor` if that is later |
 | `POST /bookings/:id/release` | Customer | Pays out the amount held |
 | `POST /bookings/:id/confirm-cash` | Customer, Pro | Records the caller's side, once. The second side completes the booking |
 | `POST /bookings/:id/dispute` | Customer | `PAID` only. `{ reason }`, up to 1,000 characters, shown to the professional. Stops the auto-release |

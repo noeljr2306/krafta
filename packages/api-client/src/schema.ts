@@ -371,7 +371,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark the work done, which starts the 48-hour release countdown */
+        /** Mark the work done. The money can be released 48 hours later, or 48 hours after `scheduledFor` if that is later */
         post: operations["BookingsController_workDone"];
         delete?: never;
         options?: never;

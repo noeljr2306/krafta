@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it, mock } from "node:test";
 
+import { PrismaClient } from "@prisma/client";
 import request, { type Response } from "supertest";
 
 import { ObjectStore } from "../src/files/object-store.js";
@@ -14,13 +15,14 @@ const UPLOAD = "technicians/me/id-document";
 const MAX_BYTES = 5 * 1024 * 1024;
 
 describe("ID documents", () => {
+  let databaseUrl: string;
   let test: TestApp;
   let prisma: PrismaService;
   let store: ObjectStore;
   let admin: SignedIn;
   let customer: SignedIn;
   before(async () => {
-    const [databaseUrl] = await Promise.all([createTestDatabase("id_documents"), createTestBucket()]);
+    [databaseUrl] = await Promise.all([createTestDatabase("id_documents"), createTestBucket()]);
     test = await createTestApp(databaseUrl);
     prisma = test.app.get(PrismaService);
     store = test.app.get(ObjectStore);
@@ -272,6 +274,56 @@ describe("ID documents", () => {
     }
     assert.equal(await keyOf(pro), key);
     assert.deepEqual(await store.get(key), JPEG);
+  });
+
+  it("removes an upload that the store saved without answering", async () => {
+    const pro = await newPro();
+    const original = store.put.bind(store);
+    let lost = "";
+    const put = mock.method(store, "put", async (...args: Parameters<ObjectStore["put"]>) => {
+      lost = args[0];
+      await original(...args);
+      throw new Error("timed out");
+    });
+    try {
+      assert.equal((await upload(pro, JPEG)).status, 503);
+    } finally {
+      put.mock.restore();
+    }
+    assert.equal((await row(pro)).idDocumentKey, null);
+    await assert.rejects(store.get(lost), { name: "NoSuchKey" });
+  });
+
+  it("refuses to submit when the ID is deleted meanwhile", async () => {
+    const pro = await newPro();
+    const profile = { title: "Plumber", bio: "Leaks", categories: ["Plumbing"], city: "Lagos", area: "Yaba" };
+    await send(pro, "patch", "technicians/me", profile);
+    await upload(pro, JPEG);
+    const { id } = await row(pro);
+    const other = new PrismaClient({ datasourceUrl: databaseUrl });
+    try {
+      let submitting: Promise<Response> | undefined;
+      // As the retention job does: the row is locked, and submitting waits for it after reading the old values.
+      await other.$transaction(async (tx) => {
+        await tx.technician.update({ where: { id }, data: { idDocumentKey: null, idDocumentUploadedAt: null } });
+        submitting = send(pro, "post", "technicians/me/submit");
+        for (const deadline = Date.now() + 4_000; ; ) {
+          await tx.$executeRaw`SELECT pg_stat_clear_snapshot()`;
+          const [waiting] = await tx.$queryRaw<{ count: number }[]>`
+            SELECT count(*)::int AS count FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+          if (waiting?.count === 1) break;
+          assert.ok(Date.now() < deadline, "submitting should be waiting for the row");
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+      });
+      const res = await submitting;
+      assert.equal(res?.body.error?.code, "PROFILE_INCOMPLETE", res?.text);
+      assert.deepEqual(res.body.error.details, { missingFields: ["idDocument"] });
+    } finally {
+      await other.$disconnect();
+    }
+    assert.equal((await row(pro)).applicationStatus, "DRAFT");
   });
 
   it("decides a pending profile once", async () => {

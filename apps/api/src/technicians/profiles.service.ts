@@ -36,17 +36,11 @@ export class ProfilesService {
 
   async submit(userId: string): Promise<OwnProfile> {
     const profile = await this.load(userId);
-    if (!SUBMITTABLE.includes(profile.applicationStatus)) throw notSubmittable();
-
-    const missing = missingFields(profile);
-    if (missing.length > 0) {
-      throw new ApiException("PROFILE_INCOMPLETE", "Complete your profile before submitting it", {
-        missingFields: missing,
-      });
-    }
-    // Conditional, so that it cannot undo a decision made since the check above.
+    assertSubmittable(profile);
+    // Conditional, so that it cannot undo a decision made since the check above, or submit without
+    // an ID document that the retention job has just deleted.
     const { count } = await this.prisma.technician.updateMany({
-      where: { id: profile.id, applicationStatus: { in: SUBMITTABLE } },
+      where: { id: profile.id, applicationStatus: { in: SUBMITTABLE }, idDocumentKey: { not: null } },
       data: {
         applicationStatus: ApplicationStatus.PENDING,
         submittedAt: new Date(),
@@ -54,7 +48,10 @@ export class ProfilesService {
         rejectedAt: null,
       },
     });
-    if (count === 0) throw notSubmittable();
+    if (count === 0) {
+      assertSubmittable(await this.load(userId));
+      throw notSubmittable();
+    }
     return this.get(userId);
   }
 
@@ -80,6 +77,16 @@ export class ProfilesService {
     // Two requests can both get here. Prisma's upsert would fail for one of them.
     await this.prisma.technician.createMany({ data: { ...BLANK_PROFILE, userId }, skipDuplicates: true });
     return this.prisma.technician.findUniqueOrThrow({ where: { userId }, include: WITH_USER });
+  }
+}
+
+function assertSubmittable(profile: Profile): void {
+  if (!SUBMITTABLE.includes(profile.applicationStatus)) throw notSubmittable();
+  const missing = missingFields(profile);
+  if (missing.length > 0) {
+    throw new ApiException("PROFILE_INCOMPLETE", "Complete your profile before submitting it", {
+      missingFields: missing,
+    });
   }
 }
 
