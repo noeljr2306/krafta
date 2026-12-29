@@ -3,8 +3,10 @@ import { NextResponse } from "next/server";
 
 export async function GET(request: Request) {
   // Check for Vercel's secret header to prevent random people from hitting this
+  const secret = process.env.CRON_SECRET;
   const authHeader = request.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  // Without a secret, refuse everyone: the comparison alone would accept "Bearer undefined".
+  if (!secret || authHeader !== `Bearer ${secret}`) {
     return new NextResponse("Unauthorized", { status: 401 });
   }
 
