@@ -1,7 +1,8 @@
 import { Controller, Get, Logger } from "@nestjs/common";
-import { ApiOkResponse, ApiOperation, ApiProperty, ApiServiceUnavailableResponse, ApiTags } from "@nestjs/swagger";
+import { ApiDefaultResponse, ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from "@nestjs/swagger";
 
 import { Public } from "../auth/decorators.js";
+import { ApiErrors } from "../errors/api-errors.js";
 import { ApiException } from "../errors/api-exception.js";
 import { ErrorResponse } from "../errors/error-response.dto.js";
 import { PrismaService } from "../prisma/prisma.service.js";
@@ -14,6 +15,7 @@ export class HealthResponse {
 }
 
 @ApiTags("health")
+@ApiDefaultResponse({ type: ErrorResponse })
 @Controller("health")
 export class HealthController {
   private readonly logger = new Logger(HealthController.name);
@@ -24,7 +26,7 @@ export class HealthController {
   @Public()
   @ApiOperation({ summary: "Check that the API can reach its database" })
   @ApiOkResponse({ type: HealthResponse })
-  @ApiServiceUnavailableResponse({ type: ErrorResponse })
+  @ApiErrors("SERVICE_UNAVAILABLE")
   async check(): Promise<HealthResponse> {
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<never>((_, reject) => {

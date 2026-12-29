@@ -11,7 +11,7 @@ Tasks and criteria are in [deliverables.md](deliverables.md). Issue numbers are 
 - Use a fresh session for each one, with the API and web app running locally on seeded data.
 - **Merging to `main` deploys the live site.** Sessions in a release group must go live together, so merge them into that group's branch, then merge the group into `main` once.
 - Work on your own branch, created from `backend`. The `backend` branch itself is for backend sessions.
-- **Until backend session 12 adds `packages/api-client`**, generate types from the OpenAPI document and keep all API calls in one folder, so they are easy to replace. Create the document with `npm run openapi:export`, again after each backend session. Where it differs from `docs/backend/api-contract.md`, the document is right.
+- API calls go through [`packages/api-client`](../../packages/api-client/README.md). It is generated from the OpenAPI document. Where that differs from `docs/backend/api-contract.md`, the document is right.
 - Call the API from the Next.js server, not from the browser: it does not allow cross-origin requests.
 - If a session gets too long, stop at a passing build, commit, and continue in a new one with: "Continue session WN; check the unticked boxes."
 - Add this to every prompt:

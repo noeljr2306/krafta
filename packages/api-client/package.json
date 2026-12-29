@@ -1,0 +1,25 @@
+{
+  "name": "@krafta/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "generate": "openapi-typescript ../../apps/api/openapi.json --output src/schema.ts --root-types --root-types-no-schema-prefix",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "example": "tsx examples/create-booking.ts"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.2",
+    "@types/node": "^20",
+    "eslint": "^9",
+    "openapi-typescript": "^7.13.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5",
+    "typescript-eslint": "^8.49.0"
+  }
+}

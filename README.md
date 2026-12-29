@@ -1,6 +1,6 @@
 # KRAFTA
 
-A full-stack demo application that connects customers with verified local service providers (electricians, plumbers, cleaners, etc.). This README covers the current web app. The new API has [its own README](apps/api/README.md). The planned split into a NestJS API and a Next.js web app is described in [docs/](docs/migration-plan.md).
+A full-stack demo application that connects customers with verified local service providers (electricians, plumbers, cleaners, etc.). This README covers the current web app. The new API has [its own README](apps/api/README.md), and so does its [typed client](packages/api-client/README.md). The planned split into a NestJS API and a Next.js web app is described in [docs/](docs/migration-plan.md).
 
 ---
 

@@ -1,6 +1,6 @@
 # API contract (v1)
 
-Base path `/v1`. This is the design. Once B1 ships, the generated OpenAPI document is the source of truth for exact fields.
+Base path `/v1`. The generated OpenAPI document is the source of truth for exact fields. Clients use [`packages/api-client`](../../packages/api-client/README.md), which is generated from it.
 
 ## Conventions
 
@@ -27,6 +27,8 @@ Base path `/v1`. This is the design. Once B1 ships, the generated OpenAPI docume
 | 500 | `INTERNAL_ERROR` |
 | 502 | `PAYMENT_PROVIDER_ERROR` |
 | 503 | `SERVICE_UNAVAILABLE` |
+
+The OpenAPI document lists the codes of each route. Any route can also return `INTERNAL_ERROR`, and `VALIDATION_FAILED` or `PAYLOAD_TOO_LARGE` for a body it cannot read.
 
 For `VALIDATION_FAILED`, `details.fields` maps each invalid field to its messages, for example `{ "address.city": ["city must be a string"] }`.
 

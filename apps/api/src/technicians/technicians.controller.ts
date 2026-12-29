@@ -22,6 +22,7 @@ import {
 } from "@nestjs/swagger";
 
 import { CurrentUser, type CurrentUserData, Public, RequireActive, Roles } from "../auth/decorators.js";
+import { ApiErrors } from "../errors/api-errors.js";
 import { ErrorResponse } from "../errors/error-response.dto.js";
 import { DirectoryService } from "./directory.service.js";
 import { IdDocumentsService } from "./id-documents.service.js";
@@ -41,6 +42,7 @@ const MAX_ID_DOCUMENT_BYTES = 5 * 1024 * 1024;
 @ApiTags("technicians")
 @ApiBearerAuth()
 @ApiDefaultResponse({ type: ErrorResponse })
+@ApiErrors("UNAUTHENTICATED", "FORBIDDEN", "ACCOUNT_DEACTIVATED")
 @Roles("PROFESSIONAL")
 @RequireActive()
 @Controller("technicians/me")
@@ -60,6 +62,7 @@ export class OwnProfileController {
   @Patch()
   @ApiOperation({ summary: "Change the professional's own profile" })
   @ApiOkResponse({ type: OwnProfile })
+  @ApiErrors("VALIDATION_FAILED")
   update(@CurrentUser() user: CurrentUserData, @Body() body: UpdateProfileDto): Promise<OwnProfile> {
     return this.profiles.update(user.id, body);
   }
@@ -78,6 +81,7 @@ export class OwnProfileController {
     },
   })
   @ApiOkResponse({ type: OwnProfile })
+  @ApiErrors("VALIDATION_FAILED", "INVALID_TRANSITION", "PAYLOAD_TOO_LARGE", "SERVICE_UNAVAILABLE")
   uploadIdDocument(
     @CurrentUser() user: CurrentUserData,
     @UploadedFile() file: Express.Multer.File | undefined,
@@ -89,6 +93,7 @@ export class OwnProfileController {
   @HttpCode(200)
   @ApiOperation({ summary: "Submit a draft or rejected profile for verification" })
   @ApiOkResponse({ type: OwnProfile })
+  @ApiErrors("INVALID_TRANSITION", "PROFILE_INCOMPLETE")
   submit(@CurrentUser() user: CurrentUserData): Promise<OwnProfile> {
     return this.profiles.submit(user.id);
   }
@@ -111,6 +116,7 @@ export class TechniciansController {
   @Get()
   @ApiOperation({ summary: "Search approved professionals" })
   @ApiOkResponse({ type: TechnicianPage })
+  @ApiErrors("VALIDATION_FAILED")
   search(@Query() query: SearchTechniciansDto): Promise<TechnicianPage> {
     return this.directory.search(query);
   }
@@ -118,6 +124,7 @@ export class TechniciansController {
   @Get(":id")
   @ApiOperation({ summary: "An approved professional's public profile" })
   @ApiOkResponse({ type: PublicTechnician })
+  @ApiErrors("NOT_FOUND")
   get(@Param("id") id: string): Promise<PublicTechnician> {
     return this.directory.get(id);
   }

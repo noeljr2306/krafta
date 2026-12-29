@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Headers, HttpCode, Ip, Post } from "@nestjs/common";
+import { Body, Controller, Get, Header, HttpCode, Ip, Post } from "@nestjs/common";
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
@@ -9,12 +9,13 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 
+import { ApiErrors } from "../errors/api-errors.js";
 import { ApiException } from "../errors/api-exception.js";
 import { ErrorResponse } from "../errors/error-response.dto.js";
 import { AccessTokenService } from "./access-token.service.js";
 import { AccountResponse, AuthResponse, LoginDto, LogoutDto, RefreshDto, SignupDto, TokensResponse } from "./auth.dto.js";
 import { AuthService } from "./auth.service.js";
-import { CurrentUser, type CurrentUserData, Public, RequireActive } from "./decorators.js";
+import { CurrentUser, type CurrentUserData, Public, RequestHeader, RequireActive } from "./decorators.js";
 import { RateLimiter } from "./rate-limiter.js";
 import { SessionsService } from "./sessions.service.js";
 
@@ -34,10 +35,11 @@ export class AuthController {
   @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "Create a customer or professional account and sign in" })
   @ApiCreatedResponse({ type: AuthResponse })
+  @ApiErrors("VALIDATION_FAILED", "EMAIL_TAKEN", "RATE_LIMITED")
   async signup(
     @Body() body: SignupDto,
     @Ip() ip: string,
-    @Headers("user-agent") device?: string,
+    @RequestHeader("user-agent") device?: string,
   ): Promise<AuthResponse> {
     this.limiter.hitIp("signupIp", ip);
     return this.auth.signup(body, device);
@@ -49,10 +51,11 @@ export class AuthController {
   @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "Sign in" })
   @ApiOkResponse({ type: AuthResponse })
+  @ApiErrors("VALIDATION_FAILED", "INVALID_CREDENTIALS", "ACCOUNT_DEACTIVATED", "RATE_LIMITED")
   async login(
     @Body() body: LoginDto,
     @Ip() ip: string,
-    @Headers("user-agent") device?: string,
+    @RequestHeader("user-agent") device?: string,
   ): Promise<AuthResponse> {
     this.limiter.hitIp("loginIp", ip);
     return this.auth.login(body, ip, device);
@@ -64,6 +67,7 @@ export class AuthController {
   @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "Exchange a refresh token for a new pair of tokens" })
   @ApiOkResponse({ type: TokensResponse })
+  @ApiErrors("VALIDATION_FAILED", "UNAUTHENTICATED", "SESSION_REVOKED", "ACCOUNT_DEACTIVATED", "RATE_LIMITED")
   async refresh(@Body() body: RefreshDto, @Ip() ip: string): Promise<TokensResponse> {
     this.limiter.hitIp("refreshIp", ip);
     return this.sessions.refresh(body.refreshToken);
@@ -76,7 +80,8 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({ summary: "Revoke the session of the refresh token, the access token, or both" })
   @ApiNoContentResponse()
-  async logout(@Body() body: LogoutDto, @Headers("authorization") authorization?: string): Promise<void> {
+  @ApiErrors("VALIDATION_FAILED", "UNAUTHENTICATED")
+  async logout(@Body() body: LogoutDto, @RequestHeader("authorization") authorization?: string): Promise<void> {
     const user = await this.accessTokens.fromHeader(authorization);
     if (user) await this.sessions.revoke(user.sessionId);
     const byToken = body.refreshToken ? await this.sessions.revokeByToken(body.refreshToken) : false;
@@ -88,6 +93,7 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiOperation({ summary: "The signed-in user's account" })
   @ApiOkResponse({ type: AccountResponse })
+  @ApiErrors("UNAUTHENTICATED", "ACCOUNT_DEACTIVATED")
   me(@CurrentUser() user: CurrentUserData): Promise<AccountResponse> {
     return this.auth.account(user.id);
   }

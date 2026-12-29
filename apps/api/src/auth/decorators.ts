@@ -33,3 +33,11 @@ export const RequireActive = () => SetMetadata(REQUIRE_ACTIVE_KEY, true);
 export const CurrentUser = createParamDecorator(
   (_: unknown, context: ExecutionContext) => context.switchToHttp().getRequest<AuthenticatedRequest>().user,
 );
+
+/**
+ * A request header, as a controller parameter. Unlike `@Headers()`, it is not documented as a parameter
+ * that clients must send.
+ */
+export const RequestHeader = createParamDecorator((name: string, context: ExecutionContext) =>
+  context.switchToHttp().getRequest<Request>().get(name),
+);

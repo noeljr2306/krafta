@@ -48,6 +48,8 @@ Run from the root with `-w api`, for example `npm test -w api`.
 | `ids:move` | Moves base64 IDs to the bucket. A dry run unless `--apply` is given. See [id-documents.md](../../docs/backend/id-documents.md) |
 | `openapi:export` | Writes `apps/api/openapi.json` (not committed). Needs no database |
 
+After changing a route or DTO, run `npm run client:generate` from the root and commit [`packages/api-client`](../../packages/api-client/README.md). CI (`.github/workflows/ci.yml`) fails when it is out of date.
+
 ## Create an admin
 
 ```bash
@@ -60,12 +62,15 @@ It asks for the password without showing it, and refuses an email that already e
 
 End-to-end tests start the real app. Each test file that needs data calls `createTestDatabase("<name>")`, which replaces the database `krafta_test_<name>` on the local Postgres. Set `TEST_DATABASE_URL` to use another server; anything not on this machine is refused.
 
+Every response in these tests is compared with the OpenAPI document. Status 599 (`CONTRACT_MISMATCH`) means the route's DTO or `@ApiErrors()` is wrong. `test/access.test.ts` lists who may call each route, and fails for a route that is missing.
+
 Files go to the bucket `krafta-test` in the local store, which the tests create. `TEST_S3_ENDPOINT` changes the address, also only to this machine.
 
 ## Conventions
 
 - Settings: add the variable to `src/config/env.ts` and `.env.example`, then inject `Env`.
 - Errors: throw `ApiException` with a code from `src/errors/api-exception.ts`. Unexpected errors reach the client only as `INTERNAL_ERROR`.
+- Documentation: give a controller `@ApiDefaultResponse({ type: ErrorResponse })`, and each route its response type and `@ApiErrors()` with the codes it can return. Read headers with `@RequestHeader()`, because `@Headers()` makes them required in the client.
 - Access: every route needs an access token. Use `@Public()` to open one, `@Roles("ADMIN")` to limit it, and `@RequireActive()` where a deactivated user must be stopped at once, such as payments. Admin routes always check this. `@CurrentUser()` gives the caller.
 - Rate limits: `src/auth/rate-limiter.ts`. Behind a reverse proxy, set `TRUST_PROXY` to the number of proxies, or every client shares one address.
 - Request bodies: a DTO class with `class-validator`. Unknown fields are rejected. Use `@Text()` for text and `@MayBeOmitted()` for optional fields that must not be null, both in `src/validation/text.ts`.
