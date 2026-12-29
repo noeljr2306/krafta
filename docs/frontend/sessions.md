@@ -1,6 +1,8 @@
 # Frontend build sessions
 
-Eleven work sessions, W1 to W11, that move the web app onto the API. Start them after [backend sessions](../backend/sessions.md) 0 to 13, which also cover F1 (the move and the API client).
+Eleven work sessions, W1 to W11, that move the web app onto the API. F1 (the move and the API client) is covered by the [backend sessions](../backend/sessions.md).
+
+Building can overlap with the backend. W1, W2 and W5 can start now; each of the others waits for the backend sessions listed in the overview. Going live cannot overlap: only W1 may be released before backend session 13.
 
 Tasks and criteria are in [deliverables.md](deliverables.md). Issue numbers are from [../known-issues.md](../known-issues.md).
 
@@ -8,6 +10,9 @@ Tasks and criteria are in [deliverables.md](deliverables.md). Issue numbers are 
 
 - Use a fresh session for each one, with the API and web app running locally on seeded data.
 - **Merging to `main` deploys the live site.** Sessions in a release group must go live together, so merge them into that group's branch, then merge the group into `main` once.
+- Work on your own branch, created from `backend`. The `backend` branch itself is for backend sessions.
+- **Until backend session 12 adds `packages/api-client`**, generate types from the OpenAPI document and keep all API calls in one folder, so they are easy to replace. Create the document with `npm run openapi:export`, again after each backend session. Where it differs from `docs/backend/api-contract.md`, the document is right.
+- Call the API from the Next.js server, not from the browser: it does not allow cross-origin requests.
 - If a session gets too long, stop at a passing build, commit, and continue in a new one with: "Continue session WN; check the unticked boxes."
 - Add this to every prompt:
 
@@ -15,19 +20,19 @@ Tasks and criteria are in [deliverables.md](deliverables.md). Issue numbers are 
 
 ## Overview
 
-| # | Session | Deliverable | Fixes users will see | Release group |
-|---|---|---|---|---|
-| W1 | Shared UI | F3 | - | Ship alone |
-| W2 | Login and sessions | F2 | - | Identity |
-| W3 | Professional onboarding | F6 (part) | F-1, S3 | Identity |
-| W4 | Admin verification | F7 (part) | - | Identity |
-| W5 | Public pages | F4 | F-7 | Identity |
-| W6 | Customer bookings | F5 (part) | F-3, F-9 | Bookings |
-| W7 | Customer payments and reviews | F5 (rest) | F-2, F-5 | Bookings |
-| W8 | Professional jobs | F6 (rest) | F-2, F-3, F-4, F-8 | Bookings |
-| W9 | Admin, disputes first | F7 (rest) | F-10, F-11 | Bookings |
-| W10 | Remove the old backend | F8 | - | Ship alone |
-| W11 | Quality | F9 | O4 | Ship alone |
+| # | Session | Deliverable | Fixes users will see | Release group | Needs backend session |
+|---|---|---|---|---|---|
+| W1 | Shared UI | F3 | - | Ship alone | - |
+| W2 | Login and sessions | F2 | - | Identity | 4 (done) |
+| W3 | Professional onboarding | F6 (part) | F-1, S3 | Identity | 6 |
+| W4 | Admin verification | F7 (part) | - | Identity | 6, 10 |
+| W5 | Public pages | F4 | F-7 | Identity | 5 (done); reviews need 10 |
+| W6 | Customer bookings | F5 (part) | F-3, F-9 | Bookings | 7 |
+| W7 | Customer payments and reviews | F5 (rest) | F-2, F-5 | Bookings | 8, 9, 10 |
+| W8 | Professional jobs | F6 (rest) | F-2, F-3, F-4, F-8 | Bookings | 8 |
+| W9 | Admin, disputes first | F7 (rest) | F-10, F-11 | Bookings | 9, 10 |
+| W10 | Remove the old backend | F8 | - | Ship alone | 13 |
+| W11 | Quality | F9 | O4 | Ship alone | 13 |
 
 ## Session W1: Shared UI (F3)
 
@@ -55,11 +60,13 @@ Tasks and criteria are in [deliverables.md](deliverables.md). Issue numbers are 
 
 ## Session W5: Public pages (F4)
 
-> Read F4 in `docs/frontend/deliverables.md` and the technicians section of `docs/backend/api-contract.md`. Build `/technicians` with filters kept in the URL, and `/technicians/[id]` with reviews. Redirect the old customer URLs. Add metadata, link previews, a sitemap and real categories on the landing page. Booking still uses the existing server action until W6. When signed out, it asks for login and then returns to the same profile.
+> Read F4 in `docs/frontend/deliverables.md` and the technicians section of `docs/backend/api-contract.md`. Build `/technicians` with filters kept in the URL, and `/technicians/[id]` with reviews (leave them out until backend session 10). Redirect the old customer URLs. Add metadata, link previews, a sitemap and real categories on the landing page. Booking still uses the existing server action until W6. When signed out, it asks for login and then returns to the same profile.
 
 **Done when:** both pages show their content with JavaScript turned off, and an unapproved professional's URL returns 404.
 
 ### Release: Identity (W2 to W5)
+Needs backend session 13.
+
 1. Back up the database and rehearse on a copy.
 2. Deploy the API, run the ID script in dry-run mode, then for real.
 3. Merge the group. Everyone has to sign in again.
@@ -90,6 +97,8 @@ Tasks and criteria are in [deliverables.md](deliverables.md). Issue numbers are 
 **Done when:** a dispute from W7 can be settled both ways, `FUNDS_HELD` is explained clearly, and no page uses the old admin actions.
 
 ### Release: Bookings (W6 to W9)
+Needs backend session 13.
+
 1. Back up the database and rehearse on a copy.
 2. Deploy the pause change from W9 to the old app, so nothing changes during the backfill.
 3. Run the ledger backfill in dry-run mode, review the exceptions, then run it for real.
