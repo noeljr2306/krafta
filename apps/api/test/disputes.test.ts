@@ -248,6 +248,12 @@ describe("disputes and auto-release", () => {
       }
     });
 
+    it("logs a run that could not start, so that the next one still happens", async () => {
+      mock.method(second.app.get(BookingsService), "releaseDue", () => Promise.reject(new Error("no database")));
+      await second.app.get(AutoReleaseJob).run();
+      assert.ok([...test.logs, ...second.logs].some(({ msg }) => msg === "Auto-release could not run"));
+    });
+
     it("carries on after one booking fails, and tries that one again", async () => {
       const [broken, working] = [await addDue(), await addDue()];
       const provider = second.app.get(PaymentProvider);

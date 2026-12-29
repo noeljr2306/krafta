@@ -131,6 +131,45 @@ describe("payments", () => {
       assert.equal((await release(paid.id)).status, 200);
     });
 
+    it("gives up when the provider does not answer, and changes nothing", async () => {
+      const accepted = await add({});
+      const paid = await addPaid();
+      const never = () => new Promise<never>(() => {});
+      mock.method(provider, "hold", never);
+      mock.method(provider, "release", never);
+      // Shortens the real limit of 10 seconds, and nothing else.
+      const original = globalThis.setTimeout;
+      const limits: number[] = [];
+      mock.method(globalThis, "setTimeout", ((run: () => void, ms?: number) => {
+        if (ms !== 10_000) return original(run, ms);
+        limits.push(ms);
+        return original(run, 50);
+      }) as typeof setTimeout);
+
+      assertError(await payEscrow(accepted.id), 502, "PAYMENT_PROVIDER_ERROR");
+      assertError(await release(paid.id), 502, "PAYMENT_PROVIDER_ERROR");
+      assert.equal(limits.length, 2);
+      assert.deepEqual([await find(accepted.id), await find(paid.id)], [accepted, paid]);
+      assert.deepEqual([(await ledger(accepted.id)).length, (await ledger(paid.id)).length], [0, 1]);
+
+      mock.restoreAll();
+      assert.equal((await payEscrow(accepted.id)).status, 200);
+      assert.equal((await release(paid.id)).status, 200);
+    });
+
+    it("refuses to release money that another provider holds", async () => {
+      const calls = mock.method(provider, "release").mock;
+      for (const hold of [{ provider: "other", reference: "x" }, { provider: "simulated", reference: null }]) {
+        const { id } = await add({ status: "PAID", escrowStatus: "HELD", paymentMethod: "ESCROW" });
+        await prisma.ledgerEntry.create({ data: { bookingId: id, type: "HOLD", amount: PRICE, ...hold } });
+        const before = await find(id);
+        assertError(await release(id), 502, "PAYMENT_PROVIDER_ERROR");
+        assert.deepEqual(await find(id), before);
+        assert.equal((await ledger(id)).length, 1);
+      }
+      assert.equal(calls.callCount(), 0);
+    });
+
     it("can be simulated for each operation", async () => {
       const env = Object.assign(new Env(), { SIMULATED_PAYMENT_FAILURES: ["hold", "refund"] });
       const simulated = new SimulatedPaymentProvider(env);
