@@ -32,6 +32,8 @@ No real money moves. "Paying" only updates the booking row. The target flow is i
 
 ## Current code map
 
+Paths are relative to `apps/web`.
+
 | Path | Purpose |
 |---|---|
 | `app/page.tsx`, `components/landing/` | Landing page |
@@ -44,4 +46,4 @@ No real money moves. "Paying" only updates the booking row. The target flow is i
 | `app/api/cron/keep-alive/route.ts` | Daily database ping from Vercel cron |
 | `lib/auth.ts`, `proxy.ts` | next-auth config and role-based route protection |
 | `lib/prisma.ts` | Prisma client. `lib/db.ts` is a duplicate |
-| `prisma/` | Schema and seed (no migrations) |
+| `apps/api/prisma/` | Schema, migrations and seed. Web generates its Prisma client from this schema |

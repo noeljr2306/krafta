@@ -1,0 +1,57 @@
+# The API on Render. How to use it: docs/backend/deploy.md. The web app is on Vercel.
+services:
+  - type: web
+    name: krafta-api
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    # Cannot be changed later. Choose the one closest to the database before creating the service.
+    region: frankfurt
+    # Not the free plan: it sleeps, which stops the scheduled jobs, and cannot run the pre-deploy command.
+    plan: 0.5c-512mb
+    # Rate limits are counted in memory, so each extra instance multiplies them.
+    numInstances: 1
+    branch: main
+    # Every deploy migrates the database, so each one is started by hand. See the guide before changing this.
+    autoDeployTrigger: "off"
+    buildFilter:
+      paths:
+        - apps/api/**
+        - package-lock.json
+        - render.yaml
+    preDeployCommand: npm run db:migrate
+    healthCheckPath: /v1/health
+    # A payment can take 30 seconds, and emails that are being sent are finished too.
+    maxShutdownDelaySeconds: 60
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: TRUST_PROXY
+        value: "1"
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: SENTRY_ENVIRONMENT
+        value: staging
+      # No real money moves yet. Remove it when a real payment provider is added.
+      - key: ALLOW_SIMULATED_PAYMENTS
+        value: "true"
+      - key: AUTO_RELEASE_ENABLED
+        value: "false"
+      - key: ID_RETENTION_ENABLED
+        value: "false"

@@ -1,0 +1,67 @@
+# Local services for apps/api. The credentials are for development only.
+name: krafta
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: krafta
+      POSTGRES_PASSWORD: krafta
+      POSTGRES_DB: krafta
+    ports:
+      - "127.0.0.1:${KRAFTA_DB_PORT:-5434}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U krafta -d krafta -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # S3-compatible store with one private bucket, krafta-files.
+  storage:
+    image: chrislusf/seaweedfs:4.48
+    command:
+      - server
+      - -dir=/data
+      - -ip.bind=0.0.0.0
+      - -s3
+      - -s3.config=/etc/seaweedfs/s3.json
+      # The defaults refuse uploads once the disk is 99% full, however much space that leaves.
+      - -volume.minFreeSpace=500MiB
+      - -volume.max=16
+      - -master.volumeSizeLimitMB=64
+    configs:
+      - source: s3
+        target: /etc/seaweedfs/s3.json
+    ports:
+      - "127.0.0.1:${KRAFTA_S3_PORT:-9100}:8333"
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      # Healthy once the bucket exists. The first check creates it.
+      test:
+        - CMD-SHELL
+        - |
+          s3() { curl -sf -o /dev/null --aws-sigv4 aws:amz:us-east-1:s3 --user krafta:krafta-local-secret "$$@" http://127.0.0.1:8333/krafta-files; }
+          s3 --head || s3 -X PUT
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+configs:
+  s3:
+    content: |
+      {
+        "identities": [
+          {
+            "name": "krafta",
+            "credentials": [{ "accessKey": "krafta", "secretKey": "krafta-local-secret" }],
+            "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+          }
+        ]
+      }
+
+volumes:
+  postgres-data:
+  storage-data:

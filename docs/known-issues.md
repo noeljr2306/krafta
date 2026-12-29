@@ -1,6 +1,6 @@
 # Known issues in the current app
 
-Do not copy this behaviour into the API. **Fixed by** refers to the [backend](backend/deliverables.md) (B) and [frontend](frontend/deliverables.md) (F) deliverables.
+Do not copy this behaviour into the API. **Fixed by** refers to the [backend](backend/deliverables.md) (B) and [frontend](frontend/deliverables.md) (F) deliverables. Paths are relative to `apps/web`.
 
 ## Security
 
@@ -9,8 +9,8 @@ Do not copy this behaviour into the API. **Fixed by** refers to the [backend](ba
 | S1 | **Anyone can register as `ADMIN`.** Signup trusts the caller's `role`. | `app/actions/auth.ts` | Fixed; B3 |
 | S2 | Government IDs are stored as base64 text in the database, with no file type or size checks. | `app/actions/auth.ts:54` | B5 |
 | S3 | The liveness check is a 2-second timer that always passes. | `components/auth/signup-form.tsx:76` | F6 removes it |
-| S4 | Environment-variable admin login returns an ID with no user row. | `lib/auth.ts:35` | B3 |
-| S5 | No rate limit on login or signup. | `lib/auth.ts:23` | B3 |
+| S4 | Environment-variable admin login returns an ID with no user row. | `lib/auth.ts:35` | B3; F2 removes it from web |
+| S5 | No rate limit on login or signup. | `lib/auth.ts:23` | B3; web until F2 |
 | S6 | Any signed-in user can create bookings, including a professional booking themselves. | `app/actions/booking.ts:20` | B6 |
 
 S1 is fixed in the current app (`fix/signup-validation`). B3 must keep the same rule.
@@ -38,16 +38,40 @@ S1 is fixed in the current app (`fix/signup-validation`). B3 must keep the same 
 | D1 | Status is checked, then updated separately, so two requests can both succeed. | all of `app/actions/booking.ts` | B6 |
 | D2 | Review creation and rating update are not in one transaction. | `app/actions/review.ts:57` | B8 |
 | D3 | Ratings are not checked to be whole numbers. | `app/actions/review.ts:30` | B8 |
-| D4 | Skills and categories are comma-separated text. | `prisma/schema.prisma` | B2 |
+| D4 | Skills and categories are comma-separated text. | `prisma/schema.prisma` | New columns added; filled by the phase 2 conversion |
+
+## Proof in the API
+
+Tests in `apps/api/test` that fail if the behaviour comes back:
+
+| Issue | Test file |
+|---|---|
+| S1 | `auth` |
+| S2 | `id-documents`, `move-ids` |
+| S4 | `create-admin` |
+| S5 | `rate-limits` |
+| S6, F-3, F-7, F-8, F-9 | `bookings` |
+| F-1 | `technician-profile` |
+| F-2, F-4, F-6 | `bookings`, `payments` |
+| F-5, F-11 | `disputes` |
+| F-7 (listing) | `technician-search` |
+| F-10 | `admin` |
+| D1 | `bookings`, `payments`, `disputes` |
+| D2, D3 | `reviews` |
+| D4 | `migrations` |
+| O1, O3 | `repository` |
+| O2 | `seed-guard` |
+
+S3 exists only in the web app, which keeps it until F6. S4 and S5 also remain in the web app's own login until F2.
 
 ## Operations
 
 | # | Issue | Where | Fixed by |
 |---|---|---|---|
-| O1 | Every build runs `prisma db push`, changing the schema without migrations. | `package.json` | B2 |
-| O2 | Seeding deletes all data, with no protection against running on production. | `prisma/seed.ts` | Fixed; B2 |
-| O3 | `prisma/dev.db` is committed, although the app uses Postgres. | `prisma/dev.db` | B2 |
-| O4 | No CI, and no tests except for the seed guard. | - | B11, F9 |
-| O5 | `dotenv` is used by the seed but is not a declared dependency. | `prisma/seed.ts` | Fixed; B2 |
+| O1 | Every build runs `prisma db push`, changing the schema without migrations. | `package.json` | Fixed |
+| O2 | Seeding deletes all data, with no protection against running on production. | `prisma/seed.ts` | Fixed |
+| O3 | `prisma/dev.db` is committed, although the app uses Postgres. | `prisma/dev.db` | Removed; still in git history |
+| O4 | No tests for the web app. The API has them, and CI runs on every push. | - | F9 |
+| O5 | `dotenv` is used by the seed but is not a declared dependency. | `prisma/seed.ts` | Fixed |
 
-O2 and O5 are fixed in the current app (`prisma/seed-guard.ts`). The new seed in B2 must keep the same guard.
+The seed and its guard are now in `apps/api/prisma`. `dev.db` held names, emails and password hashes from test signups, and git history still has them.

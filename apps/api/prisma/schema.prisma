@@ -1,0 +1,242 @@
+// The only schema. Until F8 the web app generates its Prisma client from this file too.
+// Change it with `npm run prisma:migrate`, never with `prisma db push`.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String      @id @default(cuid())
+  name           String?
+  email          String?     @unique
+  emailVerified  DateTime?
+  image          String?
+  hashedPassword String?
+  role           Role        @default(CUSTOMER)
+  phone          String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  deactivatedAt  DateTime?
+  accounts       Account[]
+  bookings       Booking[]   @relation("CustomerBookings")
+  reviews        Review[]    @relation("CustomerReviews")
+  sessions       Session[]
+  technician     Technician?
+
+  refreshSessions   RefreshSession[]
+  cancelledBookings Booking[]        @relation("CancelledBookings")
+  auditLogs         AuditLog[]
+}
+
+model Technician {
+  id                   String            @id @default(cuid())
+  userId               String            @unique
+  title                String
+  bio                  String
+  /// Comma-separated. Replaced by skillList; dropped in phase 4.
+  skills               String
+  /// Comma-separated. Replaced by categoryList; dropped in phase 4.
+  categories           String
+  skillList            String[]          @default([])
+  categoryList         String[]          @default([])
+  baseRate             Int?
+  hourlyRate           Int?
+  city                 String
+  area                 String
+  latitude             Float?
+  longitude            Float?
+  /// Replaced by applicationStatus; dropped in phase 4.
+  isVerified           Boolean           @default(false)
+  applicationStatus    ApplicationStatus @default(DRAFT)
+  rejectionReason      String?
+  rejectedAt           DateTime?
+  submittedAt          DateTime?
+  /// Base64 ID document. Replaced by idDocumentKey; dropped in phase 4.
+  idDocument           String?
+  /// Key of the ID document in the private bucket.
+  idDocumentKey        String?
+  /// When that file was stored. The retention rule counts from it.
+  idDocumentUploadedAt DateTime?
+  averageRating        Float             @default(0)
+  reviewCount          Int               @default(0)
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  bookings             Booking[]         @relation("TechnicianBookings")
+  reviews              Review[]          @relation("TechnicianReviews")
+  user                 User              @relation(fields: [userId], references: [id])
+
+  @@index([applicationStatus, city])
+}
+
+model Booking {
+  id                      String         @id @default(cuid())
+  customerId              String
+  technicianId            String
+  status                  BookingStatus  @default(PENDING)
+  paymentMethod           PaymentMethod?
+  requestedAt             DateTime       @default(now())
+  scheduledFor            DateTime?
+  workDoneAt              DateTime?
+  completedAt             DateTime?
+  cancelledAt             DateTime?
+  cancelledById           String?
+  cancelReason            String?
+  description             String
+  address                 String
+  priceQuoted             Int?
+  escrowStatus            EscrowStatus   @default(NONE)
+  escrowTxHash            String?
+  escrowDeadline          DateTime?
+  disputeReason           String?
+  cashConfirmedByPro      Boolean        @default(false)
+  cashConfirmedByCustomer Boolean        @default(false)
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
+  customer                User           @relation("CustomerBookings", fields: [customerId], references: [id])
+  technician              Technician     @relation("TechnicianBookings", fields: [technicianId], references: [id])
+  cancelledBy             User?          @relation("CancelledBookings", fields: [cancelledById], references: [id])
+  review                  Review?
+  ledgerEntries           LedgerEntry[]
+
+  @@index([customerId, status])
+  @@index([technicianId, status])
+  @@index([status, escrowDeadline])
+}
+
+model Review {
+  id           String     @id @default(cuid())
+  bookingId    String     @unique
+  customerId   String
+  technicianId String
+  rating       Int
+  comment      String
+  createdAt    DateTime   @default(now())
+  booking      Booking    @relation(fields: [bookingId], references: [id])
+  customer     User       @relation("CustomerReviews", fields: [customerId], references: [id])
+  technician   Technician @relation("TechnicianReviews", fields: [technicianId], references: [id])
+}
+
+model RefreshSession {
+  id                String    @id @default(cuid())
+  userId            String
+  tokenHash         String    @unique
+  previousTokenHash String?   @unique
+  rotatedAt         DateTime?
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  device            String?
+  createdAt         DateTime  @default(now())
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Money movements, in whole naira. Two partial unique indexes, which Prisma cannot
+/// express, are in the migration: one HOLD per booking, and one RELEASE or REFUND.
+model LedgerEntry {
+  id        String          @id @default(cuid())
+  bookingId String
+  type      LedgerEntryType
+  amount    Int
+  provider  String
+  reference String?
+  createdAt DateTime        @default(now())
+  booking   Booking         @relation(fields: [bookingId], references: [id])
+
+  @@index([bookingId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  /// Null when the system acted, or when the user was deleted.
+  actorId    String?
+  action     String
+  targetType String
+  targetId   String
+  details    Json?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation(fields: [actorId], references: [id])
+
+  @@index([targetType, targetId])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+enum Role {
+  CUSTOMER
+  PROFESSIONAL
+  ADMIN
+}
+
+enum BookingStatus {
+  PENDING
+  ACCEPTED
+  CASH_PENDING
+  PAID
+  DISPUTED
+  REJECTED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  ESCROW
+  CASH
+}
+
+enum ApplicationStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum EscrowStatus {
+  NONE
+  HELD
+  DISPUTED
+  RELEASED
+  REFUNDED
+}
+
+enum LedgerEntryType {
+  HOLD
+  RELEASE
+  REFUND
+}

@@ -6,7 +6,7 @@ A deliverable is done when its criteria pass and its tests are included.
 
 ## F1. Move and API client
 - [ ] Move the current app to `apps/web` with npm workspaces and update the Vercel root directory
-- [ ] `packages/api-client`, generated from the OpenAPI JSON
+- [x] `packages/api-client`, generated from the OpenAPI JSON
 - [ ] Server and browser wrappers that attach tokens and turn API errors into typed errors
 
 **Done when:** all existing pages build and behave as before, and one command regenerates the client.
@@ -15,6 +15,8 @@ A deliverable is done when its criteria pass and its tests are included.
 - [ ] Login, signup and logout route handlers with httpOnly cookies
 - [ ] Refresh and role-based redirects in `proxy.ts`
 - [ ] `/api/proxy/*` handler with `Origin` checks
+- [ ] Send the real client IP to the API, in a way it can trust. Otherwise all web users share the web server's address and its rate limits (required before cut-over)
+- [ ] Remove the environment-variable admin login (S4), after creating a real admin with `npm run admin:create`
 - [ ] Temporary `getSession()` helper for remaining server actions; remove next-auth
 
 **Done when:** sessions survive access-token expiry without a visible interruption, parallel requests do not log users out, and no token is readable from JavaScript.
