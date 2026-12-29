@@ -20,6 +20,7 @@
     "prisma:studio": "prisma studio",
     "db:migrate": "prisma migrate deploy",
     "db:convert": "npm run build && node dist/convert-data.js",
+    "ids:move": "npm run build && node dist/move-ids.js",
     "admin:create": "npm run build && node dist/create-admin.js",
     "db:seed": "tsx prisma/seed.ts"
   },
