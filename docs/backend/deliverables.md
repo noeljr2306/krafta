@@ -74,8 +74,8 @@ A deliverable is done when its criteria pass and its tests are included.
 **Done when:** a user with past bookings can be deactivated, loses access, disappears from search, and their history remains.
 
 ## B10. Notifications
-- [ ] `Notifier` interface with an email implementation and a console one for development
-- [ ] Events: new lead, accepted, rejected, paid, work done, released, disputed, resolved, verification result
+- [x] `Notifier` interface with an email implementation and a console one for development
+- [x] Events: new lead, accepted, rejected, paid, work done, released, disputed, resolved, verification result
 
 **Done when:** each event sends one message, and an email failure never undoes a booking change.
 

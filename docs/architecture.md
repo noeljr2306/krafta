@@ -40,6 +40,7 @@ Mobile should be a separate Expo app. It can share the API client and types, not
 | Background work | `@nestjs/schedule` with conditional updates | Safe on several instances without adding Redis |
 | Payments | `PaymentProvider` interface, simulated first | A real provider is added without changing bookings |
 | Logs | JSON through `nestjs-pino`, with a request ID and no headers, bodies or query strings | Requests can be traced without storing credentials |
+| Email | `Notifier` interface: Resend over HTTPS, or the console in development | Repeating a request with the same key cannot send twice. No extra package |
 | Files | Private S3-compatible bucket, short-lived signed URLs | IDs are sensitive and do not belong in the database |
 | Money | Integer whole naira | Matches existing data. Provider adapters convert to kobo |
 | Dates | UTC ISO 8601 in the API | Clients convert to local time |
@@ -93,3 +94,24 @@ Every movement is written to an append-only ledger. The simulated provider succe
 **Known gap:** after such a failure, or a hold that timed out, the customer can cancel or choose cash instead of trying again. The hold then stays with the provider and must be refunded by hand. The pending-payment state below closes this, and is required before real money is used.
 
 Real providers confirm asynchronously, so adding one also needs a pending-payment state, webhooks with signature checks, idempotency keys, and professionals' bank details. Check legal requirements for holding customer money in Nigeria before going live.
+
+## Notifications
+
+`NotificationsService` sends plain-text email after the database transaction has committed. The request does not wait for it, and a failure is only logged, so it cannot undo or delay a booking change.
+
+| Event | Told |
+|---|---|
+| New booking request | Professional |
+| Accepted, rejected | Customer |
+| Paid into escrow | Professional |
+| Work done | Customer |
+| Released, by the customer or automatically | Professional |
+| Disputed | Professional and every active admin |
+| Dispute resolved | Customer and professional |
+| Profile approved or rejected | Professional |
+
+- Deactivated users are not told.
+- Messages leave out addresses, phone numbers, the job description, dispute reasons and the admin's note. The log names the event and user ID, never the email address.
+- Each message is tried up to three times with one idempotency key. Shutting down waits for messages that are being sent.
+
+**Known gap:** messages are not stored. One is lost if all three attempts fail or the process crashes first. A table of messages to send, written in the booking's transaction, would close this.

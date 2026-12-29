@@ -4,6 +4,7 @@ import { ApplicationStatus, type Prisma } from "@prisma/client";
 import { ApiException } from "../errors/api-exception.js";
 import { contentTypeOf } from "../files/id-document-key.js";
 import { ObjectStore } from "../files/object-store.js";
+import { NotificationsService } from "../notifications/notifications.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import { missingFields } from "../technicians/profile.js";
 import { SINGLE_LINE } from "../validation/text.js";
@@ -17,6 +18,7 @@ export class VerificationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly store: ObjectStore,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async idDocumentLink(adminId: string, technicianId: string): Promise<IdDocumentLink> {
@@ -54,7 +56,7 @@ export class VerificationService {
     decision: { applicationStatus: "APPROVED" | "REJECTED"; rejectionReason: string | null },
   ): Promise<VerificationDecision> {
     assertId(technicianId);
-    return this.prisma.$transaction(async (tx) => {
+    const decided = await this.prisma.$transaction(async (tx) => {
       // Locked, so that of two decisions at once the second sees the first and is refused.
       await tx.$queryRaw`SELECT id FROM "Technician" WHERE id = ${technicianId} FOR UPDATE`;
       const technician = await tx.technician.findUnique({
@@ -87,6 +89,8 @@ export class VerificationService {
       });
       return { id: technicianId, status, rejectionReason };
     });
+    this.notifications.verification(technicianId, decided.rejectionReason);
+    return decided;
   }
 }
 

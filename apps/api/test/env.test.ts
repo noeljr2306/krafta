@@ -16,7 +16,8 @@ const STORAGE = {
   S3_ACCESS_KEY_ID: "key",
   S3_SECRET_ACCESS_KEY: "hunter2-storage",
 };
-const REQUIRED = { DATABASE_URL, JWT_SECRET, ...STORAGE };
+const EMAIL = { RESEND_API_KEY: "re_hunter2", EMAIL_FROM: "Krafta <no-reply@example.com>" };
+const REQUIRED = { DATABASE_URL, JWT_SECRET, ...STORAGE, ...EMAIL };
 
 describe("parseEnv", () => {
   it("applies defaults and converts the port", () => {
@@ -32,6 +33,7 @@ describe("parseEnv", () => {
       SIMULATED_PAYMENT_FAILURES: [],
       AUTO_RELEASE_ENABLED: false,
       ID_RETENTION_ENABLED: false,
+      ...EMAIL,
     });
     assert.equal(parseEnv({ ...REQUIRED, PORT: "8080" }).PORT, 8080);
   });
@@ -54,7 +56,7 @@ describe("parseEnv", () => {
 
   it("names a missing or empty variable", () => {
     const expected = { message: "Invalid environment variables:\n  - DATABASE_URL is required" };
-    assert.throws(() => parseEnv({ JWT_SECRET, ...STORAGE }), expected);
+    assert.throws(() => parseEnv({ JWT_SECRET, ...STORAGE, ...EMAIL }), expected);
     assert.throws(() => parseEnv({ ...REQUIRED, DATABASE_URL: "" }), expected);
   });
 
@@ -69,10 +71,12 @@ describe("parseEnv", () => {
           S3_ENDPOINT: "ftp://hunter2@files",
           S3_BUCKET: "ids",
           S3_ACCESS_KEY_ID: "key",
+          RESEND_API_KEY: "hunter2 hunter2",
+          EMAIL_FROM: "hunter2",
         }),
       (error) => {
         assert.ok(error instanceof InvalidEnvError);
-        assert.equal(error.problems.length, 6);
+        assert.equal(error.problems.length, 8);
         assert.doesNotMatch(error.message, /hunter2/);
         return true;
       },
@@ -94,6 +98,27 @@ describe("parseEnv", () => {
     assert.throws(() => parseEnv(http), /S3_ENDPOINT must use https/);
     for (const env of [example, http]) assert.ok(parseEnv({ ...env, NODE_ENV: "development" }));
     assert.ok(parseEnv({ ...REQUIRED, S3_ENDPOINT: "http://localhost:9100" }));
+  });
+});
+
+describe("email settings", () => {
+  const LOCAL = { ...REQUIRED, RESEND_API_KEY: "", EMAIL_FROM: "" };
+
+  it("are required in production, and otherwise both or neither", () => {
+    assert.throws(() => parseEnv(LOCAL), /RESEND_API_KEY is required\n.*EMAIL_FROM is required/);
+    for (const NODE_ENV of ["development", "test"]) {
+      const env = { ...LOCAL, NODE_ENV };
+      assert.equal(parseEnv(env).RESEND_API_KEY, undefined);
+      assert.throws(() => parseEnv({ ...env, RESEND_API_KEY: "re_1" }), /EMAIL_FROM is required/);
+      assert.throws(() => parseEnv({ ...env, EMAIL_FROM: "a@example.com" }), /RESEND_API_KEY is required/);
+    }
+  });
+
+  it("accept a sender with or without a name", () => {
+    for (const EMAIL_FROM of ["no-reply@example.com", "Krafta <no-reply@example.com>"]) {
+      assert.equal(parseEnv({ ...REQUIRED, EMAIL_FROM }).EMAIL_FROM, EMAIL_FROM);
+    }
+    assert.throws(() => parseEnv({ ...REQUIRED, EMAIL_FROM: "Krafta" }), /EMAIL_FROM must be an email address/);
   });
 });
 

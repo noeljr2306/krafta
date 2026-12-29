@@ -3,6 +3,8 @@ import { ApplicationStatus, BookingStatus, EscrowStatus, PaymentMethod, Prisma, 
 
 import type { CurrentUserData } from "../auth/decorators.js";
 import { ApiException } from "../errors/api-exception.js";
+import type { BookingEvent } from "../notifications/messages.js";
+import { NotificationsService } from "../notifications/notifications.service.js";
 import { decodeCursor, encodeCursor, isDateCursor, isId } from "../pagination/cursor.js";
 import { DEFAULT_LIMIT } from "../pagination/page-query.dto.js";
 import { type Money, PaymentsService } from "../payments/payments.service.js";
@@ -52,12 +54,15 @@ interface Effects {
   then?: (tx: Prisma.TransactionClient, money: Money, booking: BookingWithPeople) => Promise<void>;
   /** Chooses between transitions that share an action. */
   to?: BookingStatus;
+  /** Who hears about it is in `notifications/messages.ts`. Sent after the commit. */
+  event?: BookingEvent;
 }
 
 /** Pays the professional and completes the booking. The customer, the job and an admin can all cause it. */
 const RELEASE: Effects = {
   changes: () => ({ completedAt: new Date(), escrowStatus: EscrowStatus.RELEASED }),
   then: (_tx, money) => money.release(),
+  event: "released",
 };
 
 /** The only place that changes a booking's status. */
@@ -68,6 +73,7 @@ export class BookingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly payments: PaymentsService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async create(user: CurrentUserData, dto: CreateBookingDto): Promise<BookingResponse> {
@@ -83,6 +89,7 @@ export class BookingsService {
       data: { customerId: user.id, technicianId, description, address, scheduledFor },
       include: WITH_PEOPLE,
     });
+    this.notifications.booking("new-lead", booking.id);
     return toResponse(booking, user.role);
   }
 
@@ -117,6 +124,7 @@ export class BookingsService {
 
   accept(user: CurrentUserData, id: string, dto: AcceptBookingDto): Promise<BookingResponse> {
     return this.act(user, id, "accept", {
+      event: "accepted",
       changes: (booking) => {
         const scheduledFor = dto.scheduledFor ?? booking.scheduledFor;
         if (!scheduledFor || scheduledFor <= new Date()) {
@@ -130,7 +138,7 @@ export class BookingsService {
   }
 
   reject(user: CurrentUserData, id: string): Promise<BookingResponse> {
-    return this.act(user, id, "reject");
+    return this.act(user, id, "reject", { event: "rejected" });
   }
 
   cancel(user: CurrentUserData, id: string, reason?: string): Promise<BookingResponse> {
@@ -149,6 +157,7 @@ export class BookingsService {
     }
     return this.act(user, id, "pay", {
       to: BookingStatus.PAID,
+      event: "paid",
       changes: () => ({ paymentMethod: PaymentMethod.ESCROW, escrowStatus: EscrowStatus.HELD }),
       // The price is only set on accepting, so it cannot have changed since the booking was read.
       then: async (tx, money, booking) => {
@@ -161,6 +170,7 @@ export class BookingsService {
   /** Starts the release countdown. The status stays PAID. */
   workDone(user: CurrentUserData, id: string): Promise<BookingResponse> {
     return this.act(user, id, "work-done", {
+      event: "work-done",
       changes: () => {
         const workDoneAt = new Date();
         return { workDoneAt, escrowDeadline: new Date(workDoneAt.getTime() + HOURS_48) };
@@ -175,6 +185,7 @@ export class BookingsService {
   /** Stops the auto-release until an admin decides. */
   dispute(user: CurrentUserData, id: string, reason: string): Promise<BookingResponse> {
     return this.act(user, id, "dispute", {
+      event: "disputed",
       changes: () => ({ disputeReason: reason, escrowStatus: EscrowStatus.DISPUTED }),
     });
   }
@@ -183,6 +194,7 @@ export class BookingsService {
     const refund = resolution === "REFUND";
     return this.act(admin, id, "resolve", {
       to: refund ? BookingStatus.CANCELLED : BookingStatus.COMPLETED,
+      event: refund ? "resolved-refund" : "resolved-release",
       changes: refund
         ? () => ({ cancelledAt: new Date(), cancelledById: admin.id, escrowStatus: EscrowStatus.REFUNDED })
         : RELEASE.changes,
@@ -251,7 +263,7 @@ export class BookingsService {
     actor: Actor,
     booking: BookingWithPeople,
     action: Action,
-    { changes, then, to }: Effects = {},
+    { changes, then, to, event }: Effects = {},
   ): Promise<void> {
     const { id } = booking;
     const transition = findTransition(action, actor, booking, to);
@@ -264,6 +276,7 @@ export class BookingsService {
       if (count === 0) throw notAllowed(action);
       await then?.(tx, money, booking);
     });
+    if (event) this.notifications.booking(event, id);
   }
 
   /** Someone else's booking is reported as missing, so that IDs cannot be probed. */

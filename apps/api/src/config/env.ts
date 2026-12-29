@@ -1,5 +1,19 @@
 import { plainToInstance, Transform } from "class-transformer";
-import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsString, IsUrl, Matches, Max, Min, MinLength, validateSync } from "class-validator";
+import {
+  IsBoolean,
+  IsEmail,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUrl,
+  Matches,
+  Max,
+  Min,
+  MinLength,
+  validateSync,
+} from "class-validator";
 
 import { isLocalHost } from "../database/hosts.js";
 import { PAYMENT_OPERATIONS, type PaymentOperation } from "../payments/payment-provider.js";
@@ -79,12 +93,22 @@ export class Env extends StorageEnv {
   @Transform(toBoolean)
   @IsBoolean({ message: "ID_RETENTION_ENABLED must be true or false" })
   ID_RETENTION_ENABLED: boolean = false;
+
+  /** Sends notifications by email. Without it they are only logged, which production does not allow. */
+  @IsOptional()
+  @Matches(/^[\x21-\x7e]+$/, { message: "RESEND_API_KEY must not contain spaces or special characters" })
+  RESEND_API_KEY?: string;
+
+  /** The sender, on a domain verified at Resend: `no-reply@example.com` or `Name <no-reply@example.com>`. */
+  @IsOptional()
+  @IsEmail({ allow_display_name: true }, { message: "EMAIL_FROM must be an email address, optionally as Name <address>" })
+  EMAIL_FROM?: string;
 }
 
 const STORAGE_KEYS = ["S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"];
 const KEYS = [
   ...["NODE_ENV", "PORT", "LOG_LEVEL", "DATABASE_URL", "JWT_SECRET", "TRUST_PROXY", "SIMULATED_PAYMENT_FAILURES"],
-  ...["AUTO_RELEASE_ENABLED", "ID_RETENTION_ENABLED"],
+  ...["AUTO_RELEASE_ENABLED", "ID_RETENTION_ENABLED", "RESEND_API_KEY", "EMAIL_FROM"],
   ...STORAGE_KEYS,
 ];
 
@@ -105,7 +129,12 @@ export class InvalidEnvError extends Error {
  */
 export function parseEnv(source: Record<string, string | undefined>): Env {
   const { env, problems } = parse(Env, KEYS, source);
-  if (env.NODE_ENV === "production") {
+  const { NODE_ENV, RESEND_API_KEY, EMAIL_FROM } = env;
+  if (NODE_ENV === "production" || RESEND_API_KEY || EMAIL_FROM) {
+    if (!RESEND_API_KEY) problems.push("RESEND_API_KEY is required");
+    if (!EMAIL_FROM) problems.push("EMAIL_FROM is required");
+  }
+  if (NODE_ENV === "production") {
     if (source.JWT_SECRET?.startsWith(EXAMPLE_JWT_SECRET)) {
       problems.push("JWT_SECRET must not be the example value in production");
     }

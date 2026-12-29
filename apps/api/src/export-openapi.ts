@@ -10,7 +10,7 @@ import { parseEnv } from "./config/env.js";
 import { createOpenApiDocument } from "./openapi.js";
 import { setupApp } from "./setup-app.js";
 
-// Building the document never uses the database, tokens or the file store, so these are only placeholders.
+// Building the document never uses the database, tokens, the file store or email, so these are only placeholders.
 const env = parseEnv({
   NODE_ENV: "production",
   LOG_LEVEL: "error",
@@ -20,6 +20,8 @@ const env = parseEnv({
   S3_BUCKET: "unused",
   S3_ACCESS_KEY_ID: "unused",
   S3_SECRET_ACCESS_KEY: "unused",
+  RESEND_API_KEY: "unused",
+  EMAIL_FROM: "unused@example.com",
 });
 const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(env), { logger: ["error"] });
 await setupApp(app);

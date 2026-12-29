@@ -76,6 +76,7 @@ Files go to the bucket `krafta-test` in the local store, which the tests create.
 - Admin writes: add an audit row in the same transaction. `test/admin.test.ts` fails for an admin route that is not in its list.
 - Payments: only `PaymentsService` calls the provider and writes the ledger, inside the transaction that changes the booking. Change the booking first, then move the money. Set `SIMULATED_PAYMENT_FAILURES=hold` to see a payment fail.
 - Scheduled jobs: `AutoReleaseJob` and `IdRetentionJob`, each off unless its variable in `.env` is `true`. They must stay safe when several instances run them at once.
+- Notifications: `NotificationsService`, called after the transaction commits, never inside it. In `BookingsService`, give the transition an `event`. Who is told and the wording are in `src/notifications/messages.ts`. Without `RESEND_API_KEY` and `EMAIL_FROM`, messages are only logged; production does not start without them.
 - ID documents: only through `ObjectStore`. Never return a key or log a signed URL, and write an audit row before giving out a link.
 - Logs: JSON (readable in development) with the request ID, which is also in the `X-Request-Id` response header. Headers, bodies and query strings are not logged, and common secret fields are redacted. Do not put secrets in log messages.
 
