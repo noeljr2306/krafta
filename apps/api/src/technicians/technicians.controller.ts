@@ -1,9 +1,30 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from "@nestjs/common";
-import { ApiBearerAuth, ApiDefaultResponse, ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiDefaultResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from "@nestjs/swagger";
 
 import { CurrentUser, type CurrentUserData, Public, RequireActive, Roles } from "../auth/decorators.js";
 import { ErrorResponse } from "../errors/error-response.dto.js";
 import { DirectoryService } from "./directory.service.js";
+import { IdDocumentsService } from "./id-documents.service.js";
 import { ProfilesService } from "./profiles.service.js";
 import {
   OwnProfile,
@@ -14,6 +35,8 @@ import {
   UpdateProfileDto,
 } from "./technicians.dto.js";
 
+const MAX_ID_DOCUMENT_BYTES = 5 * 1024 * 1024;
+
 /** Registered before `TechniciansController`, whose `:id` would match "me". */
 @ApiTags("technicians")
 @ApiBearerAuth()
@@ -22,7 +45,10 @@ import {
 @RequireActive()
 @Controller("technicians/me")
 export class OwnProfileController {
-  constructor(private readonly profiles: ProfilesService) {}
+  constructor(
+    private readonly profiles: ProfilesService,
+    private readonly idDocuments: IdDocumentsService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: "The professional's own profile, with its status and missing fields" })
@@ -36,6 +62,27 @@ export class OwnProfileController {
   @ApiOkResponse({ type: OwnProfile })
   update(@CurrentUser() user: CurrentUserData, @Body() body: UpdateProfileDto): Promise<OwnProfile> {
     return this.profiles.update(user.id, body);
+  }
+
+  @Post("id-document")
+  @HttpCode(200)
+  // Runs after the guards, so only a signed-in professional's file is read into memory.
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_ID_DOCUMENT_BYTES, files: 1, fields: 0 } }))
+  @ApiOperation({ summary: "Upload or replace the ID document of a draft or rejected profile" })
+  @ApiConsumes("multipart/form-data")
+  @ApiBody({
+    schema: {
+      type: "object",
+      required: ["file"],
+      properties: { file: { type: "string", format: "binary", description: "JPEG, PNG or PDF, up to 5 MB" } },
+    },
+  })
+  @ApiOkResponse({ type: OwnProfile })
+  uploadIdDocument(
+    @CurrentUser() user: CurrentUserData,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ): Promise<OwnProfile> {
+    return this.idDocuments.upload(user.id, file?.buffer);
   }
 
   @Post("submit")

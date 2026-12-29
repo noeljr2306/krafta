@@ -13,7 +13,7 @@ Schema: `apps/api/prisma/schema.prisma`, changed only through migrations. Column
 | `Booking` | `escrowStatus` becomes an enum: `NONE`, `HELD`, `DISPUTED`, `RELEASED`, `REFUNDED` |
 | `RefreshSession` (new) | `userId`, `tokenHash`, `previousTokenHash`, `rotatedAt`, `expiresAt`, `revokedAt`, `device` |
 | `LedgerEntry` (new) | `bookingId`, `type` (`HOLD`, `RELEASE`, `REFUND`), `amount`, `provider`, `reference`, `createdAt` |
-| `AuditLog` (new) | `actorId`, `action`, `targetType`, `targetId`, `details`, `createdAt` |
+| `AuditLog` (new) | `actorId`, `action`, `targetType`, `targetId`, `details`, `createdAt`. Actions so far: `data.converted`, `technician.approved`, `technician.rejected`, `technician.id_document_viewed`, `technician.id_document_moved` |
 | `Account`, `Session`, `VerificationToken` | Drop in phase 4 |
 
 Indexes: `Booking(customerId, status)`, `Booking(technicianId, status)`, `Booking(status, escrowDeadline)`, `Technician(applicationStatus, city)`.

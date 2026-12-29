@@ -64,7 +64,7 @@ Refresh errors: `SESSION_REVOKED` (ended, expired, or an old token was reused) a
 | `GET /technicians/:id/reviews` | Public | Reviewer's first name only. Built with B8 |
 | `GET /technicians/me` | Pro | The public shape plus `status`, `rejectionReason`, `submittedAt` and `missingFields` |
 | `PATCH /technicians/me` | Pro | `{ title?, bio?, skills?, categories?, city?, area?, baseRate?, hourlyRate? }` |
-| `POST /technicians/me/id-document` | Pro | Multipart upload: JPEG, PNG or PDF, up to 5 MB |
+| `POST /technicians/me/id-document` | Pro | Multipart upload in the field `file`: JPEG, PNG or PDF, up to 5 MB. Returns the same as `GET /technicians/me` |
 | `POST /technicians/me/submit` | Pro | `DRAFT` or `REJECTED` to `PENDING`. Needs a complete profile and ID |
 | `GET /technicians/me/stats` | Pro | `{ totalEarnings, completedJobs, averageRating, reviewCount }` |
 
@@ -83,6 +83,11 @@ Public shape:
 - Allowed in every status, and does not change it. An approved profile stays public.
 - Text fields and `categories` can be left out but not blanked, so a complete profile stays complete. A null rate removes it.
 - `categories` come from a fixed list, `Category` in the OpenAPI document.
+
+**ID document:**
+- Can be uploaded or replaced only in `DRAFT` or `REJECTED`, otherwise `INVALID_TRANSITION`. The file an admin has looked at is therefore the one they approve.
+- The type is decided by the content, not the name. Another type gives `VALIDATION_FAILED`, a larger file `PAYLOAD_TOO_LARGE`.
+- Replacing it deletes the old file. The professional cannot download it again.
 
 **Submitting** needs `name`, `title`, `bio`, `categories`, `city`, `area` and `idDocument`. Skills and rates are optional. `PROFILE_INCOMPLETE` lists what is missing in `details.missingFields`, and any other status gives `INVALID_TRANSITION`.
 
@@ -115,14 +120,16 @@ A booking includes `allowedActions` for the caller, for example `["pay", "cancel
 |---|---|---|
 | `GET /admin/stats` | Admin | Users, technicians, bookings, open disputes |
 | `GET /admin/technicians` | Admin | `?status=PENDING` |
-| `GET /admin/technicians/:id/id-document` | Admin | Signed URL valid for 5 minutes. Recorded in the audit log |
-| `POST /admin/technicians/:id/approve` | Admin | |
-| `POST /admin/technicians/:id/reject` | Admin | `{ reason }` |
+| `GET /admin/technicians/:id/id-document` | Admin | `{ url, contentType, expiresAt }`. The URL is signed and valid for 5 minutes. Each one issued is recorded in the audit log |
+| `POST /admin/technicians/:id/approve` | Admin | `PENDING` only. Needs a complete profile and ID, otherwise `PROFILE_INCOMPLETE` |
+| `POST /admin/technicians/:id/reject` | Admin | `PENDING` only. `{ reason }`, up to 500 characters, shown to the professional |
 | `GET /admin/bookings` | Admin | `?status=`, `?overdue=true`, `?priced=true` |
 | `POST /admin/bookings/:id/resolve` | Admin | `{ resolution: "RELEASE" \| "REFUND", note }` |
 | `GET /admin/users` | Admin | `?q=`, `?role=` |
 | `POST /admin/users/:id/deactivate` | Admin | Not yourself. Refused with `FUNDS_HELD` while the user has money in escrow |
 | `POST /admin/users/:id/reactivate` | Admin | |
+
+Approving and rejecting return `{ id, status, rejectionReason }` and are recorded in the audit log. To remove a professional who is already approved, deactivate their account.
 
 ## Health
 

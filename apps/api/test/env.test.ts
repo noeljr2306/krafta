@@ -10,7 +10,13 @@ import { InvalidEnvError, parseEnv } from "../src/config/env.js";
 
 const DATABASE_URL = "postgresql://user:hunter2@localhost/db";
 const JWT_SECRET = "hunter2-hunter2-hunter2-hunter2-hunter2";
-const REQUIRED = { DATABASE_URL, JWT_SECRET };
+const STORAGE = {
+  S3_ENDPOINT: "https://files.example.com",
+  S3_BUCKET: "ids",
+  S3_ACCESS_KEY_ID: "key",
+  S3_SECRET_ACCESS_KEY: "hunter2-storage",
+};
+const REQUIRED = { DATABASE_URL, JWT_SECRET, ...STORAGE };
 
 describe("parseEnv", () => {
   it("applies defaults and converts the port", () => {
@@ -21,14 +27,16 @@ describe("parseEnv", () => {
       DATABASE_URL,
       JWT_SECRET,
       TRUST_PROXY: 0,
+      ...STORAGE,
+      S3_REGION: "us-east-1",
     });
     assert.equal(parseEnv({ ...REQUIRED, PORT: "8080" }).PORT, 8080);
   });
 
   it("names a missing or empty variable", () => {
     const expected = { message: "Invalid environment variables:\n  - DATABASE_URL is required" };
-    assert.throws(() => parseEnv({ JWT_SECRET }), expected);
-    assert.throws(() => parseEnv({ JWT_SECRET, DATABASE_URL: "" }), expected);
+    assert.throws(() => parseEnv({ JWT_SECRET, ...STORAGE }), expected);
+    assert.throws(() => parseEnv({ ...REQUIRED, DATABASE_URL: "" }), expected);
   });
 
   it("reports every invalid variable without printing values", () => {
@@ -39,10 +47,13 @@ describe("parseEnv", () => {
           JWT_SECRET: "hunter2",
           PORT: "abc",
           NODE_ENV: "staging",
+          S3_ENDPOINT: "ftp://hunter2@files",
+          S3_BUCKET: "ids",
+          S3_ACCESS_KEY_ID: "key",
         }),
       (error) => {
         assert.ok(error instanceof InvalidEnvError);
-        assert.equal(error.problems.length, 4);
+        assert.equal(error.problems.length, 6);
         assert.doesNotMatch(error.message, /hunter2/);
         return true;
       },
@@ -50,11 +61,20 @@ describe("parseEnv", () => {
   });
 
   it("refuses the public example secret unless this is explicitly development", () => {
-    const example = { DATABASE_URL, JWT_SECRET: "local-development-secret-do-not-deploy" };
+    const example = { ...REQUIRED, JWT_SECRET: "local-development-secret-do-not-deploy" };
     assert.ok(parseEnv({ ...example, NODE_ENV: "development" }));
     for (const env of [example, { ...example, NODE_ENV: "production" }]) {
       assert.throws(() => parseEnv(env), /JWT_SECRET must not be the example/);
     }
+  });
+
+  it("refuses the example storage key and an unencrypted remote store in production", () => {
+    const example = { ...REQUIRED, S3_SECRET_ACCESS_KEY: "krafta-local-secret" };
+    const http = { ...REQUIRED, S3_ENDPOINT: "http://files.example.com" };
+    assert.throws(() => parseEnv(example), /S3_SECRET_ACCESS_KEY must not be the example/);
+    assert.throws(() => parseEnv(http), /S3_ENDPOINT must use https/);
+    for (const env of [example, http]) assert.ok(parseEnv({ ...env, NODE_ENV: "development" }));
+    assert.ok(parseEnv({ ...REQUIRED, S3_ENDPOINT: "http://localhost:9100" }));
   });
 });
 

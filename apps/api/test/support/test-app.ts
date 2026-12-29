@@ -7,6 +7,7 @@ import { Test } from "@nestjs/testing";
 import { AppModule } from "../../src/app.module.js";
 import { parseEnv } from "../../src/config/env.js";
 import { setupApp } from "../../src/setup-app.js";
+import { TEST_STORAGE } from "./test-storage.js";
 
 export const TEST_JWT_SECRET = "test-secret-of-at-least-32-characters";
 
@@ -24,6 +25,7 @@ export async function createTestApp(databaseUrl: string, controllers: Type[] = [
     LOG_LEVEL: "info",
     DATABASE_URL: databaseUrl,
     JWT_SECRET: TEST_JWT_SECRET,
+    ...TEST_STORAGE,
     // Lets a test choose its client address with X-Forwarded-For.
     TRUST_PROXY: "1",
   });

@@ -9,7 +9,8 @@ import type { OwnProfile, TechnicianStats, UpdateProfileDto } from "./technician
 const WITH_USER = { user: { select: { name: true, image: true } } } satisfies Prisma.TechnicianInclude;
 type Profile = Prisma.TechnicianGetPayload<{ include: typeof WITH_USER }>;
 
-const SUBMITTABLE: ApplicationStatus[] = [ApplicationStatus.DRAFT, ApplicationStatus.REJECTED];
+/** Statuses in which a profile can be submitted and its ID document changed. */
+export const SUBMITTABLE: ApplicationStatus[] = [ApplicationStatus.DRAFT, ApplicationStatus.REJECTED];
 
 /** A professional's own profile. */
 @Injectable()

@@ -1,10 +1,37 @@
 import { plainToInstance, Transform } from "class-transformer";
-import { IsIn, IsInt, IsString, Matches, Max, Min, MinLength, validateSync } from "class-validator";
+import { IsIn, IsInt, IsNotEmpty, IsString, IsUrl, Matches, Max, Min, MinLength, validateSync } from "class-validator";
+
+import { isLocalHost } from "../database/hosts.js";
 
 const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
 
+/** The S3-compatible store with the private bucket. */
+export class StorageEnv {
+  @IsUrl(
+    { protocols: ["http", "https"], require_protocol: true, require_tld: false },
+    { message: "S3_ENDPOINT must be an http:// or https:// URL" },
+  )
+  S3_ENDPOINT!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  S3_REGION: string = "us-east-1";
+
+  @IsString()
+  @IsNotEmpty()
+  S3_BUCKET!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  S3_ACCESS_KEY_ID!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  S3_SECRET_ACCESS_KEY!: string;
+}
+
 /** Every environment variable the API reads. Injectable wherever settings are needed. */
-export class Env {
+export class Env extends StorageEnv {
   /** Production unless stated, so that a server where it was forgotten is still checked as one. */
   @IsIn(["development", "test", "production"])
   NODE_ENV: "development" | "test" | "production" = "production";
@@ -35,8 +62,12 @@ export class Env {
   TRUST_PROXY: number = 0;
 }
 
-/** The start of the JWT_SECRET in .env.example, which is public. */
-const EXAMPLE_SECRET = "local-development";
+const STORAGE_KEYS = ["S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"];
+const KEYS = ["NODE_ENV", "PORT", "LOG_LEVEL", "DATABASE_URL", "JWT_SECRET", "TRUST_PROXY", ...STORAGE_KEYS];
+
+/** Secrets from .env.example, which are public. */
+const EXAMPLE_JWT_SECRET = "local-development";
+const EXAMPLE_S3_SECRET = "krafta-local-secret";
 
 export class InvalidEnvError extends Error {
   constructor(readonly problems: string[]) {
@@ -50,18 +81,42 @@ export class InvalidEnvError extends Error {
  * Messages name the variable but never include its value, which may be a secret.
  */
 export function parseEnv(source: Record<string, string | undefined>): Env {
-  const known = ["NODE_ENV", "PORT", "LOG_LEVEL", "DATABASE_URL", "JWT_SECRET", "TRUST_PROXY"] as const;
-  const provided = Object.fromEntries(known.filter((key) => source[key]).map((key) => [key, source[key]]));
+  const { env, problems } = parse(Env, KEYS, source);
+  if (env.NODE_ENV === "production") {
+    if (source.JWT_SECRET?.startsWith(EXAMPLE_JWT_SECRET)) {
+      problems.push("JWT_SECRET must not be the example value in production");
+    }
+    if (source.S3_SECRET_ACCESS_KEY === EXAMPLE_S3_SECRET) {
+      problems.push("S3_SECRET_ACCESS_KEY must not be the example value in production");
+    }
+    // Signed URLs and the files themselves would otherwise cross the network unencrypted.
+    if (URL.canParse(env.S3_ENDPOINT)) {
+      const { protocol, hostname } = new URL(env.S3_ENDPOINT);
+      if (protocol === "http:" && !isLocalHost(hostname)) problems.push("S3_ENDPOINT must use https:// in production");
+    }
+  }
+  if (problems.length > 0) throw new InvalidEnvError(problems);
+  return env;
+}
 
-  const env = plainToInstance(Env, provided, { exposeDefaultValues: true });
+/** Only the file store settings, for scripts that need nothing else from the API's settings. */
+export function parseStorageEnv(source: Record<string, string | undefined>): StorageEnv {
+  const { env, problems } = parse(StorageEnv, STORAGE_KEYS, source);
+  if (problems.length > 0) throw new InvalidEnvError(problems);
+  return env;
+}
+
+function parse<T extends object>(
+  type: new () => T,
+  keys: string[],
+  source: Record<string, string | undefined>,
+): { env: T; problems: string[] } {
+  const provided = Object.fromEntries(keys.filter((key) => source[key]).map((key) => [key, source[key]]));
+  const env = plainToInstance(type, provided, { exposeDefaultValues: true });
   const problems = validateSync(env).map((error) =>
     provided[error.property] === undefined
       ? `${error.property} is required`
       : (Object.values(error.constraints ?? {})[0] ?? `${error.property} is invalid`),
   );
-  if (env.NODE_ENV === "production" && provided.JWT_SECRET?.startsWith(EXAMPLE_SECRET)) {
-    problems.push("JWT_SECRET must not be the example value in production");
-  }
-  if (problems.length > 0) throw new InvalidEnvError(problems);
-  return env;
+  return { env, problems };
 }

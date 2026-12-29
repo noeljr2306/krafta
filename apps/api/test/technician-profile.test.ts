@@ -157,7 +157,7 @@ describe("own account and professional profile", () => {
   it("submits a complete draft or rejected profile once", async () => {
     const pro = await newPro();
     await patchProfile(pro, PROFILE);
-    // Session 6 adds the upload.
+    // The upload has its own tests.
     await setProfile(pro, { idDocumentKey: "test-key" });
 
     const results = await Promise.all([submit(pro), submit(pro)]);
