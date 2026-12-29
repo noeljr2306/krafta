@@ -37,10 +37,11 @@ A deliverable is done when its criteria pass and its tests are included.
 **Done when:** a new professional can complete a profile, only approved active professionals are public, and responses contain no email, phone or ID data.
 
 ## B5. ID documents
-- [ ] Upload to a private bucket, checking size and actual file content
-- [ ] Signed URLs for admins; replacing a file deletes the old one
-- [ ] Script to move existing base64 IDs
-- [ ] Written retention rule for ID documents
+- [x] Upload to a private bucket, checking size and actual file content
+- [x] Signed URLs for admins; replacing a file deletes the old one
+- [x] Script to move existing base64 IDs
+- [x] Written [retention rule](id-documents.md) for ID documents
+- [ ] Scheduled job that applies the retention rule. Built in session 9
 
 **Done when:** a file cannot be opened without a valid signed URL, and each admin view is audited.
 

@@ -22,7 +22,7 @@ Deliverables: [backend](backend/deliverables.md) (B), [frontend](frontend/delive
 - Ship the onboarding part of F6 and the verification part of F7 (with their B9 endpoints) here. New professionals start as `DRAFT` and need a way to submit; admins need the new ID viewer.
 - Ship the public pages (F4) here too. The old technician pages read columns the API no longer updates.
 - Apply the `technicians` and `emails` steps of the [data conversion](backend/live-database.md#when-to-apply-the-conversion).
-- Copy base64 IDs to the bucket, verify them, then clear the column.
+- Copy base64 IDs to the bucket, verify them, then clear the column: `npm run ids:move`, see [id-documents.md](backend/id-documents.md).
 
 **Exit:** a new professional can sign up, complete a profile, be approved and appear in search.
 

@@ -89,7 +89,7 @@ S3 (fake liveness check) is web-only. F-1 to F-5, F-7 and F-9 also need web chan
 
 ## Session 9: Disputes and auto-release (B6 and B7, rest)
 
-> Read B6 and B7 in `docs/backend/deliverables.md` and `docs/backend/data-model.md`. Build dispute, admin resolution, the auto-release job with an environment setting that turns it on (off by default), and the overdue escrow list. Add a check that reports any booking whose ledger does not match its escrow status. Write the ledger backfill for existing bookings with a dry-run mode. Complete the table-driven test for every status, action and role.
+> Read B6 and B7 in `docs/backend/deliverables.md` and `docs/backend/data-model.md`. Build dispute, admin resolution, the auto-release job with an environment setting that turns it on (off by default), and the overdue escrow list. Add a check that reports any booking whose ledger does not match its escrow status. Write the ledger backfill for existing bookings with a dry-run mode. Add a job that deletes ID documents according to the retention rule in `docs/backend/id-documents.md`, also off by default. Complete the table-driven test for every status, action and role.
 
 **Tests must cover:** two copies of the job running together, release, dispute and the job competing for one booking, and resolving a booking that is not disputed. B6 and B7 should be fully ticked.
 

@@ -44,6 +44,7 @@ Run from the root with `-w api`, for example `npm test -w api`.
 | `admin:create` | Creates an admin user. See below |
 | `db:seed` | Replaces all data with demo data. Local only |
 | `db:convert` | Converts old data to the new columns. A dry run unless `--apply` is given |
+| `ids:move` | Moves base64 IDs to the bucket. A dry run unless `--apply` is given. See [id-documents.md](../../docs/backend/id-documents.md) |
 | `openapi:export` | Writes `apps/api/openapi.json` (not committed). Needs no database |
 
 ## Create an admin
@@ -58,6 +59,8 @@ It asks for the password without showing it, and refuses an email that already e
 
 End-to-end tests start the real app. Each test file that needs data calls `createTestDatabase("<name>")`, which replaces the database `krafta_test_<name>` on the local Postgres. Set `TEST_DATABASE_URL` to use another server; anything not on this machine is refused.
 
+Files go to the bucket `krafta-test` in the local store, which the tests create. `TEST_S3_ENDPOINT` changes the address, also only to this machine.
+
 ## Conventions
 
 - Settings: add the variable to `src/config/env.ts` and `.env.example`, then inject `Env`.
@@ -67,6 +70,7 @@ End-to-end tests start the real app. Each test file that needs data calls `creat
 - Request bodies: a DTO class with `class-validator`. Unknown fields are rejected. Use `@Text()` for text and `@MayBeOmitted()` for optional fields that must not be null, both in `src/validation/text.ts`.
 - Lists: extend `PageQueryDto` and use the cursor helpers in `src/pagination`.
 - Public technician data: only through `DirectoryService`, which decides who is visible and which columns are read.
+- ID documents: only through `ObjectStore`. Never return a key or log a signed URL, and write an audit row before giving out a link.
 - Logs: JSON (readable in development) with the request ID, which is also in the `X-Request-Id` response header. Headers, bodies and query strings are not logged, and common secret fields are redacted. Do not put secrets in log messages.
 
 ## Database
