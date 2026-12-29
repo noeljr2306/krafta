@@ -4,6 +4,7 @@ import type { DestinationStream } from "pino";
 
 import { AdminModule } from "./admin/admin.module.js";
 import { AuthModule } from "./auth/auth.module.js";
+import { BookingsModule } from "./bookings/bookings.module.js";
 import { ConfigModule } from "./config/config.module.js";
 import type { Env } from "./config/env.js";
 import { FilesModule } from "./files/files.module.js";
@@ -26,6 +27,7 @@ export class AppModule {
         FilesModule,
         AdminModule,
         AuthModule,
+        BookingsModule,
         HealthModule,
         TechniciansModule,
         UsersModule,

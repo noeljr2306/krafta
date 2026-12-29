@@ -70,6 +70,7 @@ Files go to the bucket `krafta-test` in the local store, which the tests create.
 - Request bodies: a DTO class with `class-validator`. Unknown fields are rejected. Use `@Text()` for text and `@MayBeOmitted()` for optional fields that must not be null, both in `src/validation/text.ts`.
 - Lists: extend `PageQueryDto` and use the cursor helpers in `src/pagination`.
 - Public technician data: only through `DirectoryService`, which decides who is visible and which columns are read.
+- Bookings: only `BookingsService` changes a status, using the table in `src/bookings/state-machine.ts`. When an action gets a route, add it to `BUILT_ACTIONS` and it appears in `allowedActions`.
 - ID documents: only through `ObjectStore`. Never return a key or log a signed URL, and write an audit row before giving out a link.
 - Logs: JSON (readable in development) with the request ID, which is also in the `X-Request-Id` response header. Headers, bodies and query strings are not logged, and common secret fields are redacted. Do not put secrets in log messages.
 

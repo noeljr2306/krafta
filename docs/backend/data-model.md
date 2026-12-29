@@ -33,7 +33,7 @@ Run by `npm run db:convert`; see [live-database.md](live-database.md) for when t
 
 ## Booking state machine
 
-Statuses are unchanged from the current schema. Anything not listed is refused with `INVALID_TRANSITION`.
+Statuses are unchanged from the current schema. Anything not listed is refused with `INVALID_TRANSITION`. In code, the whole table is `apps/api/src/bookings/state-machine.ts`, and only `BookingsService` changes a status.
 
 | From | To | Who | Conditions and effects |
 |---|---|---|---|

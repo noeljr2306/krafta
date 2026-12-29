@@ -1,0 +1,91 @@
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiCreatedResponse,
+  ApiDefaultResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from "@nestjs/swagger";
+
+import { CurrentUser, type CurrentUserData, RequireActive, Roles } from "../auth/decorators.js";
+import { ErrorResponse } from "../errors/error-response.dto.js";
+import {
+  AcceptBookingDto,
+  BookingPage,
+  BookingResponse,
+  CancelBookingDto,
+  CreateBookingDto,
+  ListBookingsDto,
+} from "./bookings.dto.js";
+import { BookingsService } from "./bookings.service.js";
+
+@ApiTags("bookings")
+@ApiBearerAuth()
+@ApiDefaultResponse({ type: ErrorResponse })
+@RequireActive()
+@Controller("bookings")
+export class BookingsController {
+  constructor(private readonly bookings: BookingsService) {}
+
+  @Post()
+  @Roles("CUSTOMER")
+  @ApiOperation({ summary: "Request a booking with an approved professional" })
+  @ApiCreatedResponse({ type: BookingResponse })
+  create(@CurrentUser() user: CurrentUserData, @Body() body: CreateBookingDto): Promise<BookingResponse> {
+    return this.bookings.create(user, body);
+  }
+
+  @Get()
+  @Roles("CUSTOMER", "PROFESSIONAL")
+  @ApiOperation({ summary: "The caller's own bookings, newest first" })
+  @ApiOkResponse({ type: BookingPage })
+  list(@CurrentUser() user: CurrentUserData, @Query() query: ListBookingsDto): Promise<BookingPage> {
+    return this.bookings.list(user, query);
+  }
+
+  @Get(":id")
+  @Roles("CUSTOMER", "PROFESSIONAL", "ADMIN")
+  @ApiOperation({ summary: "A booking, for its participants and admins" })
+  @ApiOkResponse({ type: BookingResponse })
+  get(@CurrentUser() user: CurrentUserData, @Param("id") id: string): Promise<BookingResponse> {
+    return this.bookings.get(user, id);
+  }
+
+  @Post(":id/accept")
+  @HttpCode(200)
+  @Roles("PROFESSIONAL")
+  @ApiOperation({ summary: "Accept a pending booking with a price and a date" })
+  @ApiOkResponse({ type: BookingResponse })
+  accept(
+    @CurrentUser() user: CurrentUserData,
+    @Param("id") id: string,
+    @Body() body: AcceptBookingDto,
+  ): Promise<BookingResponse> {
+    return this.bookings.accept(user, id, body);
+  }
+
+  @Post(":id/reject")
+  @HttpCode(200)
+  @Roles("PROFESSIONAL")
+  @ApiOperation({ summary: "Reject a pending booking" })
+  @ApiOkResponse({ type: BookingResponse })
+  reject(@CurrentUser() user: CurrentUserData, @Param("id") id: string): Promise<BookingResponse> {
+    return this.bookings.reject(user, id);
+  }
+
+  @Post(":id/cancel")
+  @HttpCode(200)
+  @Roles("CUSTOMER")
+  @ApiOperation({ summary: "Cancel a booking before it is paid" })
+  @ApiBody({ type: CancelBookingDto, required: false })
+  @ApiOkResponse({ type: BookingResponse })
+  cancel(
+    @CurrentUser() user: CurrentUserData,
+    @Param("id") id: string,
+    @Body() body?: CancelBookingDto,
+  ): Promise<BookingResponse> {
+    return this.bookings.cancel(user, id, body?.reason);
+  }
+}

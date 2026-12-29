@@ -1,0 +1,177 @@
+import { ApiProperty } from "@nestjs/swagger";
+import { BookingStatus, EscrowStatus, PaymentMethod } from "@prisma/client";
+import { Transform } from "class-transformer";
+import { IsIn, IsInt, IsOptional, Max, Min } from "class-validator";
+
+import { blankToUndefined, PageQueryDto } from "../pagination/page-query.dto.js";
+import { FutureDate } from "../validation/future-date.js";
+import { MayBeOmitted, Text } from "../validation/text.js";
+import { BUILT_ACTIONS, type BuiltAction } from "./state-machine.js";
+
+const MAX_PRICE = 10_000_000;
+
+export class CreateBookingDto {
+  @ApiProperty({ type: String })
+  @Text(50)
+  technicianId!: string;
+
+  @ApiProperty({ type: String, maxLength: 2000 })
+  @Text(2000, { multiline: true })
+  description!: string;
+
+  @ApiProperty({ type: String, maxLength: 300 })
+  @Text(300, { multiline: true })
+  address!: string;
+
+  @ApiProperty({ type: String, format: "date-time", required: false, description: "In the future, with a time zone" })
+  @MayBeOmitted()
+  @FutureDate()
+  scheduledFor?: Date;
+}
+
+export class AcceptBookingDto {
+  @ApiProperty({ type: "integer", minimum: 1, maximum: MAX_PRICE, description: "In whole naira" })
+  @IsInt()
+  @Min(1)
+  @Max(MAX_PRICE)
+  priceQuoted!: number;
+
+  @ApiProperty({
+    type: String,
+    format: "date-time",
+    required: false,
+    description: "In the future, with a time zone. Required unless the customer set a date that is still in the future",
+  })
+  @MayBeOmitted()
+  @FutureDate()
+  scheduledFor?: Date;
+}
+
+export class CancelBookingDto {
+  @ApiProperty({ type: String, required: false, maxLength: 500, description: "Shown to the professional" })
+  @MayBeOmitted()
+  @Text(500, { multiline: true })
+  reason?: string;
+}
+
+const toStatuses = ({ value }: { value: unknown }) => {
+  const text = blankToUndefined({ value });
+  return typeof text === "string" ? text.split(",").map((status) => status.trim()) : text;
+};
+
+export class ListBookingsDto extends PageQueryDto {
+  @ApiProperty({ type: String, required: false, description: "One or more statuses, separated by commas" })
+  @Transform(toStatuses)
+  @IsOptional()
+  @IsIn(Object.values(BookingStatus), { each: true })
+  status?: BookingStatus[];
+}
+
+const PHONE = "Null until the professional accepts, and again if the booking is cancelled";
+
+export class BookingCustomer {
+  @ApiProperty({ type: String })
+  id!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  name!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  image!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, description: PHONE })
+  phone!: string | null;
+}
+
+export class BookingTechnician {
+  @ApiProperty({ type: String, description: "The ID of the public profile" })
+  id!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  name!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  image!: string | null;
+
+  @ApiProperty({ type: String })
+  title!: string;
+
+  @ApiProperty({ type: String, nullable: true, description: PHONE })
+  phone!: string | null;
+}
+
+/** What the two participants and admins see. Never add an email. */
+export class BookingResponse {
+  @ApiProperty({ type: String })
+  id!: string;
+
+  @ApiProperty({ enum: BookingStatus, enumName: "BookingStatus" })
+  status!: BookingStatus;
+
+  @ApiProperty({ type: BookingCustomer })
+  customer!: BookingCustomer;
+
+  @ApiProperty({ type: BookingTechnician })
+  technician!: BookingTechnician;
+
+  @ApiProperty({ type: String })
+  description!: string;
+
+  @ApiProperty({ type: String })
+  address!: string;
+
+  @ApiProperty({ type: "integer", nullable: true, description: "In whole naira. Set when accepted" })
+  priceQuoted!: number | null;
+
+  @ApiProperty({ enum: PaymentMethod, enumName: "PaymentMethod", nullable: true })
+  paymentMethod!: PaymentMethod | null;
+
+  @ApiProperty({ enum: EscrowStatus, enumName: "EscrowStatus" })
+  escrowStatus!: EscrowStatus;
+
+  @ApiProperty({ type: Date, nullable: true, description: "When held money is released to the professional" })
+  escrowDeadline!: Date | null;
+
+  @ApiProperty({ type: Boolean })
+  cashConfirmedByPro!: boolean;
+
+  @ApiProperty({ type: Boolean })
+  cashConfirmedByCustomer!: boolean;
+
+  @ApiProperty({ type: Date })
+  requestedAt!: Date;
+
+  @ApiProperty({ type: Date, nullable: true })
+  scheduledFor!: Date | null;
+
+  @ApiProperty({ type: Date, nullable: true })
+  workDoneAt!: Date | null;
+
+  @ApiProperty({ type: Date, nullable: true })
+  completedAt!: Date | null;
+
+  @ApiProperty({ type: Date, nullable: true })
+  cancelledAt!: Date | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  cancelReason!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  disputeReason!: string | null;
+
+  @ApiProperty({
+    enum: BUILT_ACTIONS,
+    enumName: "BookingAction",
+    isArray: true,
+    description: "What the caller can do now. Show buttons from this list",
+  })
+  allowedActions!: BuiltAction[];
+}
+
+export class BookingPage {
+  @ApiProperty({ type: [BookingResponse] })
+  items!: BookingResponse[];
+
+  @ApiProperty({ type: String, nullable: true })
+  nextCursor!: string | null;
+}

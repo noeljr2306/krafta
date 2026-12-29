@@ -100,7 +100,7 @@ Transition rules are in [data-model.md](data-model.md). Every action returns the
 | Method and path | Access | Notes |
 |---|---|---|
 | `POST /bookings` | Customer | `{ technicianId, description, address, scheduledFor? }` |
-| `GET /bookings` | Customer, Pro | Own bookings. `?status=PENDING,ACCEPTED` |
+| `GET /bookings` | Customer, Pro | Own bookings, newest first. `?status=PENDING,ACCEPTED` |
 | `GET /bookings/:id` | Customer, Pro, Admin | Participants and admins |
 | `POST /bookings/:id/accept` | Pro | `{ priceQuoted, scheduledFor }`. The date may be omitted if the customer set a future one |
 | `POST /bookings/:id/reject` | Pro | |
@@ -112,7 +112,15 @@ Transition rules are in [data-model.md](data-model.md). Every action returns the
 | `POST /bookings/:id/dispute` | Customer | `{ reason }` |
 | `POST /bookings/:id/review` | Customer | `{ rating, comment }`. Whole number from 1 to 5 |
 
-A booking includes `allowedActions` for the caller, for example `["pay", "cancel"]`. Clients show buttons from this list and do not repeat the rules.
+A booking includes `allowedActions` for the caller, for example `["pay", "cancel"]`. Clients show buttons from this list and do not repeat the rules. It names only actions that already have a route: `accept`, `reject` and `cancel` so far.
+
+**Creating:** `TECHNICIAN_UNAVAILABLE` means the professional is not approved, not active or does not exist.
+
+**Accepting:** the price is a whole number from 1 to 10,000,000. Without a future date from either side, the answer is `VALIDATION_FAILED` for `scheduledFor`.
+
+**Dates** sent to the API must be in the future and include a time zone, such as `Z` or `+01:00`.
+
+**Contact details:** the professional sees the address from the first request, because they need it to set a price. Phone numbers are null while a booking is `PENDING`, `REJECTED` or `CANCELLED`, for admins too. Emails are never included.
 
 ## Admin
 

@@ -1,4 +1,5 @@
 import { ApiException } from "../errors/api-exception.js";
+import { SINGLE_LINE } from "../validation/text.js";
 
 type CursorValue = string | number;
 
@@ -19,4 +20,14 @@ export function decodeCursor<T extends CursorValue[]>(cursor: string, isValid: (
   throw new ApiException("VALIDATION_FAILED", "Some fields are invalid", {
     fields: { cursor: ["cursor must be the nextCursor of a list with the same sort"] },
   });
+}
+
+/** Postgres cannot search for some characters, and no ID has them. */
+export const isId = (value: unknown): value is string => typeof value === "string" && SINGLE_LINE.test(value);
+
+/** Only the exact format that `toISOString` writes. */
+export function isIsoDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-/.test(value)) return false;
+  const date = new Date(value);
+  return !Number.isNaN(date.getTime()) && date.toISOString() === value;
 }

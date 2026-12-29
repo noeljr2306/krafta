@@ -48,7 +48,7 @@ A deliverable is done when its criteria pass and its tests are included.
 ## B6. Bookings
 - [ ] All transitions in the state machine, including cancel, work done and dispute resolution
 - [ ] Conditional updates and `allowedActions`
-- [ ] Filtered lists for customers and professionals
+- [x] Filtered lists for customers and professionals
 
 **Done when:** table-driven tests cover every status, action and role combination, and two simultaneous requests cannot both succeed.
 

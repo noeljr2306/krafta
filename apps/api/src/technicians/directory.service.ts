@@ -2,10 +2,9 @@ import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 
 import { ApiException } from "../errors/api-exception.js";
-import { decodeCursor, encodeCursor } from "../pagination/cursor.js";
+import { decodeCursor, encodeCursor, isId, isIsoDate } from "../pagination/cursor.js";
 import { DEFAULT_LIMIT } from "../pagination/page-query.dto.js";
 import { PrismaService } from "../prisma/prisma.service.js";
-import { SINGLE_LINE } from "../validation/text.js";
 import type { PublicTechnician, SearchTechniciansDto, Sort, TechnicianPage } from "./technicians.dto.js";
 
 type Row = PublicTechnician & { createdAt: Date };
@@ -63,7 +62,7 @@ export class DirectoryService {
   }
 
   async get(id: string): Promise<PublicTechnician> {
-    const rows = SINGLE_LINE.test(id) ? await this.prisma.$queryRaw<Row[]>`${SELECT_PUBLIC} AND t.id = ${id}` : [];
+    const rows = isId(id) ? await this.prisma.$queryRaw<Row[]>`${SELECT_PUBLIC} AND t.id = ${id}` : [];
     if (!rows[0]) throw new ApiException("NOT_FOUND", "Technician not found");
     return toPublic(rows[0]);
   }
@@ -107,8 +106,6 @@ const PAGING: Record<Sort, Paging> = {
   },
 };
 
-const isId = (value: unknown): value is string => typeof value === "string" && SINGLE_LINE.test(value);
-
 function isRatingCursor(value: unknown): value is ["rating", number, number, string] {
   if (!Array.isArray(value) || value.length !== 4) return false;
   const [sort, rating, count, id] = value as unknown[];
@@ -120,10 +117,4 @@ function isNewestCursor(value: unknown): value is ["newest", string, string] {
   if (!Array.isArray(value) || value.length !== 3) return false;
   const [sort, createdAt, id] = value as unknown[];
   return sort === "newest" && isIsoDate(createdAt) && isId(id);
-}
-
-function isIsoDate(value: unknown): boolean {
-  if (typeof value !== "string" || !/^\d{4}-/.test(value)) return false;
-  const date = new Date(value);
-  return !Number.isNaN(date.getTime()) && date.toISOString() === value;
 }
