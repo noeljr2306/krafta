@@ -62,7 +62,7 @@ export class IdDocumentsService {
         // The base64 column can still hold an ID from the old app, which this one replaces.
         await tx.technician.update({
           where: { id },
-          data: { idDocumentKey: key, idDocument: null },
+          data: { idDocumentKey: key, idDocumentUploadedAt: new Date(), idDocument: null },
           select: { id: true },
         });
         return { saved: true, unused: current.idDocumentKey };

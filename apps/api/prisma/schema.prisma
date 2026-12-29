@@ -33,38 +33,41 @@ model User {
 }
 
 model Technician {
-  id                String            @id @default(cuid())
-  userId            String            @unique
-  title             String
-  bio               String
+  id                   String            @id @default(cuid())
+  userId               String            @unique
+  title                String
+  bio                  String
   /// Comma-separated. Replaced by skillList; dropped in phase 4.
-  skills            String
+  skills               String
   /// Comma-separated. Replaced by categoryList; dropped in phase 4.
-  categories        String
-  skillList         String[]          @default([])
-  categoryList      String[]          @default([])
-  baseRate          Int?
-  hourlyRate        Int?
-  city              String
-  area              String
-  latitude          Float?
-  longitude         Float?
+  categories           String
+  skillList            String[]          @default([])
+  categoryList         String[]          @default([])
+  baseRate             Int?
+  hourlyRate           Int?
+  city                 String
+  area                 String
+  latitude             Float?
+  longitude            Float?
   /// Replaced by applicationStatus; dropped in phase 4.
-  isVerified        Boolean           @default(false)
-  applicationStatus ApplicationStatus @default(DRAFT)
-  rejectionReason   String?
-  submittedAt       DateTime?
+  isVerified           Boolean           @default(false)
+  applicationStatus    ApplicationStatus @default(DRAFT)
+  rejectionReason      String?
+  rejectedAt           DateTime?
+  submittedAt          DateTime?
   /// Base64 ID document. Replaced by idDocumentKey; dropped in phase 4.
-  idDocument        String?
+  idDocument           String?
   /// Key of the ID document in the private bucket.
-  idDocumentKey     String?
-  averageRating     Float             @default(0)
-  reviewCount       Int               @default(0)
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
-  bookings          Booking[]         @relation("TechnicianBookings")
-  reviews           Review[]          @relation("TechnicianReviews")
-  user              User              @relation(fields: [userId], references: [id])
+  idDocumentKey        String?
+  /// When that file was stored. The retention rule counts from it.
+  idDocumentUploadedAt DateTime?
+  averageRating        Float             @default(0)
+  reviewCount          Int               @default(0)
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  bookings             Booking[]         @relation("TechnicianBookings")
+  reviews              Review[]          @relation("TechnicianReviews")
+  user                 User              @relation(fields: [userId], references: [id])
 
   @@index([applicationStatus, city])
 }

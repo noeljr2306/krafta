@@ -74,12 +74,17 @@ export class Env extends StorageEnv {
   @Transform(toBoolean)
   @IsBoolean({ message: "AUTO_RELEASE_ENABLED must be true or false" })
   AUTO_RELEASE_ENABLED: boolean = false;
+
+  /** Lets the job delete ID documents by the rule in docs/backend/id-documents.md. */
+  @Transform(toBoolean)
+  @IsBoolean({ message: "ID_RETENTION_ENABLED must be true or false" })
+  ID_RETENTION_ENABLED: boolean = false;
 }
 
 const STORAGE_KEYS = ["S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"];
 const KEYS = [
   ...["NODE_ENV", "PORT", "LOG_LEVEL", "DATABASE_URL", "JWT_SECRET", "TRUST_PROXY", "SIMULATED_PAYMENT_FAILURES"],
-  ...["AUTO_RELEASE_ENABLED"],
+  ...["AUTO_RELEASE_ENABLED", "ID_RETENTION_ENABLED"],
   ...STORAGE_KEYS,
 ];
 

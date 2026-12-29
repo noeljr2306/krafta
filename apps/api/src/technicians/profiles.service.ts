@@ -46,7 +46,12 @@ export class ProfilesService {
     // Conditional, so that it cannot undo a decision made since the check above.
     const { count } = await this.prisma.technician.updateMany({
       where: { id: profile.id, applicationStatus: { in: SUBMITTABLE } },
-      data: { applicationStatus: ApplicationStatus.PENDING, submittedAt: new Date(), rejectionReason: null },
+      data: {
+        applicationStatus: ApplicationStatus.PENDING,
+        submittedAt: new Date(),
+        rejectionReason: null,
+        rejectedAt: null,
+      },
     });
     if (count === 0) throw notSubmittable();
     return this.get(userId);

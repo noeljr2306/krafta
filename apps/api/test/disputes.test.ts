@@ -193,13 +193,13 @@ describe("disputes and auto-release", () => {
     assert.equal((await auditOf(id)).length, 1);
   });
 
-  it("schedules the job, without overlapping runs", () => {
+  it("schedules both jobs, without overlapping runs", () => {
     const jobs = test.app.get(SchedulerRegistry).getCronJobs();
     const seconds = (name: string) => {
       const [first, next] = jobs.get(name)?.nextDates(2) ?? [];
       return first && next ? (next.toMillis() - first.toMillis()) / 1000 : undefined;
     };
-    assert.deepEqual([seconds("auto-release")], [5 * 60]);
+    assert.deepEqual([seconds("auto-release"), seconds("id-retention")], [5 * 60, 60 * 60]);
     for (const job of jobs.values()) assert.ok(job.isActive && job.waitForCompletion);
   });
 

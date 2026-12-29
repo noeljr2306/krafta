@@ -73,7 +73,7 @@ Files go to the bucket `krafta-test` in the local store, which the tests create.
 - Public technician data: only through `DirectoryService`, which decides who is visible and which columns are read.
 - Bookings: only `BookingsService` changes a status, using the table in `src/bookings/state-machine.ts`. `allowedActions` comes from the same table.
 - Payments: only `PaymentsService` calls the provider and writes the ledger, inside the transaction that changes the booking. Change the booking first, then move the money. Set `SIMULATED_PAYMENT_FAILURES=hold` to see a payment fail.
-- Scheduled jobs: `AutoReleaseJob` is off unless its variable in `.env` is `true`. It must stay safe when several instances run it at once.
+- Scheduled jobs: `AutoReleaseJob` and `IdRetentionJob`, each off unless its variable in `.env` is `true`. They must stay safe when several instances run them at once.
 - ID documents: only through `ObjectStore`. Never return a key or log a signed URL, and write an audit row before giving out a link.
 - Logs: JSON (readable in development) with the request ID, which is also in the `X-Request-Id` response header. Headers, bodies and query strings are not logged, and common secret fields are redacted. Do not put secrets in log messages.
 

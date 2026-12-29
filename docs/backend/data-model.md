@@ -7,13 +7,13 @@ Schema: `apps/api/prisma/schema.prisma`, changed only through migrations. Column
 | Model | Change |
 |---|---|
 | `User` | Add `deactivatedAt`. Store emails in lowercase; check for clashes before migrating |
-| `Technician` | `applicationStatus` becomes an enum: `DRAFT`, `PENDING`, `APPROVED`, `REJECTED`. Add `rejectionReason`, `submittedAt`, `idDocumentKey` |
+| `Technician` | `applicationStatus` becomes an enum: `DRAFT`, `PENDING`, `APPROVED`, `REJECTED`. Add `rejectionReason`, `rejectedAt`, `submittedAt`, `idDocumentKey`, `idDocumentUploadedAt` |
 | `Technician` | `skills` and `categories` become text arrays, in the new columns `skillList` and `categoryList`. `idDocument` and `isVerified` are dropped later |
 | `Booking` | Add `workDoneAt`, `cancelledAt`, `cancelledById`, `cancelReason`. `paymentMethod` becomes null until the customer chooses |
 | `Booking` | `escrowStatus` becomes an enum: `NONE`, `HELD`, `DISPUTED`, `RELEASED`, `REFUNDED` |
 | `RefreshSession` (new) | `userId`, `tokenHash`, `previousTokenHash`, `rotatedAt`, `expiresAt`, `revokedAt`, `device` |
 | `LedgerEntry` (new) | `bookingId`, `type` (`HOLD`, `RELEASE`, `REFUND`), `amount`, `provider`, `reference`, `createdAt` |
-| `AuditLog` (new) | `actorId`, `action`, `targetType`, `targetId`, `details`, `createdAt`. Actions so far: `data.converted`, `technician.approved`, `technician.rejected`, `technician.id_document_viewed`, `technician.id_document_moved`, `booking.dispute_resolved` |
+| `AuditLog` (new) | `actorId`, `action`, `targetType`, `targetId`, `details`, `createdAt`. Actions so far: `data.converted`, `technician.approved`, `technician.rejected`, `technician.id_document_viewed`, `technician.id_document_moved`, `technician.id_document_deleted`, `booking.dispute_resolved` |
 | `Account`, `Session`, `VerificationToken` | Drop in phase 4 |
 
 Indexes: `Booking(customerId, status)`, `Booking(technicianId, status)`, `Booking(status, escrowDeadline)`, `Technician(applicationStatus, city)`.

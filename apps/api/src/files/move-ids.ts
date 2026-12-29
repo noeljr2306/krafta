@@ -76,7 +76,7 @@ async function moveOne(
     // Conditional, so that an ID uploaded or changed in the meantime is not overwritten.
     const { count } = await tx.technician.updateMany({
       where: { id, idDocumentKey: null, idDocument: row.idDocument },
-      data: { idDocumentKey: key, idDocument: null },
+      data: { idDocumentKey: key, idDocumentUploadedAt: new Date(), idDocument: null },
     });
     if (count === 0) return false;
     await tx.auditLog.create({

@@ -73,8 +73,13 @@ export class VerificationService {
         }
       }
 
-      await tx.technician.update({ where: { id: technicianId }, data: decision, select: { id: true } });
       const { applicationStatus: status, rejectionReason } = decision;
+      const rejectedAt = status === ApplicationStatus.REJECTED ? new Date() : null;
+      await tx.technician.update({
+        where: { id: technicianId },
+        data: { ...decision, rejectedAt },
+        select: { id: true },
+      });
       await tx.auditLog.create({
         data: rejectionReason === null
           ? audit(adminId, "technician.approved", technicianId)

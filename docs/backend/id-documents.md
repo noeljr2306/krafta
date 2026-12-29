@@ -14,14 +14,18 @@ Professionals upload a government ID so that an admin can verify them. Files are
 |---|---|
 | Replaced by a new upload | Immediately |
 | Never submitted | 90 days after upload |
-| Rejected and not submitted again | 90 days after the rejection |
+| Rejected and not submitted again | 90 days after the rejection, or after a later upload |
 | Waiting for review, or approved | Kept while the account is active |
 | Account deactivated | 12 months after deactivation, to cover disputes and fraud claims |
 | Copies in backups | Within 30 days of the original's deletion |
 
 - Audit rows are kept. They never contain the file, its key or a link.
 - These periods still need checking against Nigerian data protection law.
-- **Today only replaced files are deleted automatically.** The other periods need a scheduled job, planned for session 9. Until then, delete by hand.
+- Replaced files are always deleted automatically. A job in the API does the rest every hour, **only when `ID_RETENTION_ENABLED=true`**. It is off by default. Backups are not covered: set their lifetime at the host.
+- Each deletion is recorded in the audit log as `technician.id_document_deleted`, with the reason. If the file store fails, nothing changes and the next run tries again.
+- The profile keeps its status. A professional who comes back must upload a new ID before submitting. One who was approved stays approved if their account is reactivated.
+- The upload time was not recorded before the `id_document_retention` migration. Older files count from the day it ran, and moved base64 IDs from the day they moved. The old app did not record rejections, so those count from the upload.
+- The job does not see base64 IDs that were never moved.
 
 If the API cannot delete a replaced file, it logs an error with the key and `Delete it by hand`.
 

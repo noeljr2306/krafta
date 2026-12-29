@@ -41,7 +41,7 @@ A deliverable is done when its criteria pass and its tests are included.
 - [x] Signed URLs for admins; replacing a file deletes the old one
 - [x] Script to move existing base64 IDs
 - [x] Written [retention rule](id-documents.md) for ID documents
-- [ ] Scheduled job that applies the retention rule. Built in session 9
+- [x] Scheduled job that applies the retention rule. Off until `ID_RETENTION_ENABLED=true`
 
 **Done when:** a file cannot be opened without a valid signed URL, and each admin view is audited.
 

@@ -246,6 +246,36 @@ describe("migrations", () => {
     );
   });
 
+  it("date existing ID documents from the migration, and rejections from the audit log", async () => {
+    const old = await createEmptyDatabase("retention_columns");
+    const client = new PrismaClient({ datasourceUrl: old });
+    try {
+      await runSql(client, await migrationSql(BASELINE));
+      await runSql(client, await migrationSql("20261223100000_api_additions"));
+      await runSql(client, `
+        INSERT INTO "User" ("id", "updatedAt") VALUES ('a', now()), ('b', now()), ('c', now());
+        INSERT INTO "Technician" ("id", "userId", "title", "bio", "skills", "categories", "city", "area", "applicationStatus", "idDocumentKey", "updatedAt") VALUES
+          ('rejected', 'a', '', '', '', '', '', '', 'REJECTED', 'key', now()),
+          ('again', 'b', '', '', '', '', '', '', 'PENDING', 'key', now()),
+          ('none', 'c', '', '', '', '', '', '', 'DRAFT', NULL, now());
+        INSERT INTO "AuditLog" ("id", "action", "targetType", "targetId", "createdAt") VALUES
+          ('1', 'technician.rejected', 'Technician', 'rejected', '2026-01-01'),
+          ('2', 'technician.rejected', 'Technician', 'rejected', '2026-02-01'),
+          ('3', 'technician.rejected', 'Technician', 'again', '2026-02-01');`);
+      await runSql(client, await migrationSql("20261229090000_id_document_retention"));
+      const row = (id: string) => client.technician.findUniqueOrThrow({ where: { id } });
+      const [rejected, again, none] = [await row("rejected"), await row("again"), await row("none")];
+      assert.equal(rejected.rejectedAt?.toISOString(), "2026-02-01T00:00:00.000Z");
+      assert.equal(again.rejectedAt, null);
+      for (const { idDocumentUploadedAt } of [rejected, again]) {
+        assert.ok(idDocumentUploadedAt && Math.abs(Date.now() - idDocumentUploadedAt.getTime()) < 60_000);
+      }
+      assert.equal(none.idDocumentUploadedAt, null);
+    } finally {
+      await client.$disconnect();
+    }
+  });
+
   it("allow one HOLD and one RELEASE or REFUND per booking", async () => {
     await prisma.user.create({ data: { id: "u", technician: { create: { id: "t", title: "", bio: "", skills: "", categories: "", city: "", area: "" } } } });
     await prisma.booking.create({ data: { id: "b", customerId: "u", technicianId: "t", description: "", address: "" } });
