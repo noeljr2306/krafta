@@ -80,8 +80,8 @@ A deliverable is done when its criteria pass and its tests are included.
 **Done when:** each event sends one message, and an email failure never undoes a booking change.
 
 ## B11. Quality and delivery
-- [ ] Unit tests for rules, end-to-end tests against real Postgres
-- [ ] CI: lint, types, tests, migration check, and a check that the generated client is current
+- [x] Unit tests for rules, end-to-end tests against real Postgres
+- [x] CI: lint, types, tests, migration check, and a check that the generated client is current
 - [ ] Dockerfile, deploy guide, migration step before release, error tracking, database backups
 
 **Done when:** CI passes on a clean clone and the API can be deployed by following the guide.

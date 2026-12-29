@@ -6,7 +6,7 @@ A deliverable is done when its criteria pass and its tests are included.
 
 ## F1. Move and API client
 - [ ] Move the current app to `apps/web` with npm workspaces and update the Vercel root directory
-- [ ] `packages/api-client`, generated from the OpenAPI JSON
+- [x] `packages/api-client`, generated from the OpenAPI JSON
 - [ ] Server and browser wrappers that attach tokens and turn API errors into typed errors
 
 **Done when:** all existing pages build and behave as before, and one command regenerates the client.

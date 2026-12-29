@@ -47,7 +47,7 @@ S1 is fixed in the current app (`fix/signup-validation`). B3 must keep the same 
 | O1 | Every build runs `prisma db push`, changing the schema without migrations. | `package.json` | Fixed |
 | O2 | Seeding deletes all data, with no protection against running on production. | `prisma/seed.ts` | Fixed |
 | O3 | `prisma/dev.db` is committed, although the app uses Postgres. | `prisma/dev.db` | Removed; still in git history |
-| O4 | No CI, and no tests except for the seed guard. | - | B11, F9 |
+| O4 | No tests for the web app. The API has them, and CI runs on every push. | - | F9 |
 | O5 | `dotenv` is used by the seed but is not a declared dependency. | `prisma/seed.ts` | Fixed |
 
 The seed and its guard are now in `apps/api/prisma`. `dev.db` held names, emails and password hashes from test signups, and git history still has them.
