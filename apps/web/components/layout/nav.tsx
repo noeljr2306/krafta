@@ -110,7 +110,7 @@ export function Nav() {
             <>
               <div className="text-right leading-tight">
                 <p className="text-sm font-bold">{firstName}</p>
-                <p className="text-xs text-muted">{roleLabel}</p>
+                <p className="text-xs text-ink-muted">{roleLabel}</p>
               </div>
               <button
                 type="button"
@@ -154,7 +154,7 @@ export function Nav() {
             {user && (
               <p className="border-b border-ink/15 py-4 text-sm">
                 <span className="font-bold">{firstName}</span>
-                <span className="text-muted"> · {roleLabel}</span>
+                <span className="text-ink-muted"> · {roleLabel}</span>
               </p>
             )}
             <ul>

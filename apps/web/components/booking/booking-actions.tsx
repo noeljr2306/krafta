@@ -1,8 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { acceptBooking, rejectBooking, completeBooking } from "@/app/actions/booking";
+import {
+  acceptBooking,
+  rejectBooking,
+  completeBooking,
+} from "@/app/actions/booking";
 import { useRouter } from "next/navigation";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 interface BookingActionsProps {
   bookingId: string;
@@ -18,14 +23,17 @@ export function BookingActions({
   currentScheduledFor,
 }: BookingActionsProps) {
   const router = useRouter();
+  const confirm = useConfirm();
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showAcceptForm, setShowAcceptForm] = useState(false);
-  const [priceQuoted, setPriceQuoted] = useState(currentPrice?.toString() || "");
+  const [priceQuoted, setPriceQuoted] = useState(
+    currentPrice?.toString() || "",
+  );
   const [scheduledFor, setScheduledFor] = useState(
     currentScheduledFor
       ? new Date(currentScheduledFor).toISOString().slice(0, 16)
-      : ""
+      : "",
   );
 
   async function handleAccept() {
@@ -37,7 +45,7 @@ export function BookingActions({
     const result = await acceptBooking(
       bookingId,
       priceQuoted ? parseInt(priceQuoted) : undefined,
-      scheduledFor ? new Date(scheduledFor) : undefined
+      scheduledFor ? new Date(scheduledFor) : undefined,
     );
 
     if (result.success) {
@@ -51,7 +59,13 @@ export function BookingActions({
   async function handleReject() {
     if (status !== "PENDING") return;
 
-    if (!confirm("Are you sure you want to reject this booking?")) return;
+    const ok = await confirm({
+      title: "Reject this booking?",
+      description: "The customer will be told you declined this request.",
+      confirmLabel: "Reject booking",
+      destructive: true,
+    });
+    if (!ok) return;
 
     setLoading("reject");
     setError(null);
@@ -88,7 +102,9 @@ export function BookingActions({
         {showAcceptForm ? (
           <div className="space-y-3 rounded-lg border border-slate-700 bg-slate-900/50 p-3">
             <div className="space-y-1">
-              <label className="text-xs font-medium text-slate-200">Price Quoted (₦)</label>
+              <label className="text-xs font-medium text-slate-200">
+                Price Quoted (₦)
+              </label>
               <input
                 type="number"
                 className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-slate-50"
@@ -98,7 +114,9 @@ export function BookingActions({
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-medium text-slate-200">Scheduled Date & Time</label>
+              <label className="text-xs font-medium text-slate-200">
+                Scheduled Date & Time
+              </label>
               <input
                 type="datetime-local"
                 className="w-full rounded-md border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs text-slate-50"
@@ -169,4 +187,3 @@ export function BookingActions({
 
   return null;
 }
-

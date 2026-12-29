@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { deleteUser } from "@/app/actions/admin";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 interface DeleteUserButtonProps {
   userId: string;
@@ -10,19 +12,25 @@ interface DeleteUserButtonProps {
 
 export function DeleteUserButton({ userId }: DeleteUserButtonProps) {
   const router = useRouter();
+  const confirm = useConfirm();
   const [loading, setLoading] = useState(false);
 
   async function handleDelete() {
-    if (!confirm("Are you sure you want to delete this user? This action cannot be undone.")) {
-      return;
-    }
+    const ok = await confirm({
+      title: "Delete this user?",
+      description: "This permanently deletes the account and cannot be undone.",
+      confirmLabel: "Delete user",
+      destructive: true,
+    });
+    if (!ok) return;
 
     setLoading(true);
     const result = await deleteUser(userId);
     if (result.success) {
+      toast.success("User deleted");
       router.refresh();
     } else {
-      alert(result.error || "Failed to delete user");
+      toast.error(result.error || "Failed to delete user");
       setLoading(false);
     }
   }

@@ -20,11 +20,11 @@ A deliverable is done when its criteria pass and its tests are included.
 **Done when:** sessions survive access-token expiry without a visible interruption, parallel requests do not log users out, and no token is readable from JavaScript.
 
 ## F3. Shared UI
-- [ ] shadcn/ui primitives: button, input, dialog, toast, badge, card, table, skeleton
-- [ ] Design tokens for the current sky and slate palette, plus the Poppins font fix (`globals.css` points at Geist variables that are never defined)
-- [ ] React Hook Form and Zod patterns that show API field errors
-- [ ] Loading, empty, error and not-found states
-- [ ] Shared booking status badge and naira and date formatting
+- [x] shadcn/ui primitives: button, input, dialog, toast, badge, card, table, skeleton
+- [x] Design tokens for the current sky and slate palette, plus the Poppins font fix (`globals.css` points at Geist variables that are never defined)
+- [x] React Hook Form and Zod patterns that show API field errors
+- [x] Loading, empty, error and not-found states
+- [x] Shared booking status badge and naira and date formatting
 
 **Done when:** no `alert()` or `confirm()` remains, and dashboards share the same components.
 

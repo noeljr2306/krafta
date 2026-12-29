@@ -3,6 +3,7 @@ import { Archivo, Source_Sans_3 } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers/session-provider";
 import { Nav } from "@/components/layout/nav";
+import { Toaster } from "@/components/ui/sonner";
 
 const display = Archivo({
   subsets: ["latin", "latin-ext"],
@@ -34,6 +35,7 @@ export default function RootLayout({
         <Providers>
           <Nav />
           {children}
+          <Toaster theme="light" position="top-center" richColors closeButton />
         </Providers>
       </body>
     </html>

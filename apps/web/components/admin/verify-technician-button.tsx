@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { verifyTechnician } from "@/app/actions/admin";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 
 interface VerifyTechnicianButtonProps {
   technicianId: string;
@@ -22,7 +23,7 @@ export function VerifyTechnicianButton({
     if (result.success) {
       router.refresh();
     } else {
-      alert(result.error || "Failed to update verification");
+      toast.error(result.error || "Failed to update verification");
       setLoading(false);
     }
   }
