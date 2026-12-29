@@ -10,6 +10,7 @@ import { ConfigModule } from "./config/config.module.js";
 import type { Env } from "./config/env.js";
 import { FilesModule } from "./files/files.module.js";
 import { HealthModule } from "./health/health.module.js";
+import { ErrorReporting } from "./logging/error-reporting.js";
 import { loggerOptions } from "./logging/logger-options.js";
 import { PrismaModule } from "./prisma/prisma.module.js";
 import { ReviewsModule } from "./reviews/reviews.module.js";
@@ -22,6 +23,7 @@ export class AppModule {
   static forRoot(env: Env, logDestination?: DestinationStream): DynamicModule {
     return {
       module: AppModule,
+      providers: [ErrorReporting],
       imports: [
         ConfigModule.forRoot(env),
         LoggerModule.forRoot(loggerOptions(env, logDestination)),

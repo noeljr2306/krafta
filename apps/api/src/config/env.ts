@@ -103,12 +103,36 @@ export class Env extends StorageEnv {
   @IsOptional()
   @IsEmail({ allow_display_name: true }, { message: "EMAIL_FROM must be an email address, optionally as Name <address>" })
   EMAIL_FROM?: string;
+
+  /** Accepts the simulated provider in production, where bookings would be marked paid without real money. */
+  @Transform(toBoolean)
+  @IsBoolean({ message: "ALLOW_SIMULATED_PAYMENTS must be true or false" })
+  ALLOW_SIMULATED_PAYMENTS: boolean = false;
+
+  /** Serves /docs and /docs-json, which list every route. When not set, they are served except in production. */
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean({ message: "API_DOCS_ENABLED must be true or false" })
+  API_DOCS_ENABLED?: boolean;
+
+  /** Sends errors to Sentry. Without it they are only logged. */
+  @IsOptional()
+  @IsUrl(
+    { protocols: ["http", "https"], require_protocol: true, require_tld: false },
+    { message: "SENTRY_DSN must be an http:// or https:// URL" },
+  )
+  SENTRY_DSN?: string;
+
+  /** Separates staging from production in Sentry. NODE_ENV is `production` on both. */
+  @IsString()
+  SENTRY_ENVIRONMENT: string = "production";
 }
 
 const STORAGE_KEYS = ["S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"];
 const KEYS = [
   ...["NODE_ENV", "PORT", "LOG_LEVEL", "DATABASE_URL", "JWT_SECRET", "TRUST_PROXY", "SIMULATED_PAYMENT_FAILURES"],
   ...["AUTO_RELEASE_ENABLED", "ID_RETENTION_ENABLED", "RESEND_API_KEY", "EMAIL_FROM"],
+  ...["ALLOW_SIMULATED_PAYMENTS", "API_DOCS_ENABLED", "SENTRY_DSN", "SENTRY_ENVIRONMENT"],
   ...STORAGE_KEYS,
 ];
 
@@ -135,6 +159,11 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
     if (!EMAIL_FROM) problems.push("EMAIL_FROM is required");
   }
   if (NODE_ENV === "production") {
+    // The simulated provider is the only one so far. Remove this check when a real one is added.
+    if (!env.ALLOW_SIMULATED_PAYMENTS) {
+      problems.push("ALLOW_SIMULATED_PAYMENTS must be true in production, because no real payment provider exists yet");
+    }
+    if (source.SIMULATED_PAYMENT_FAILURES) problems.push("SIMULATED_PAYMENT_FAILURES must not be set in production");
     if (source.JWT_SECRET?.startsWith(EXAMPLE_JWT_SECRET)) {
       problems.push("JWT_SECRET must not be the example value in production");
     }

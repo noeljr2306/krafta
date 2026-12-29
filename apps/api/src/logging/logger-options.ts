@@ -1,9 +1,13 @@
 import type { IncomingMessage } from "node:http";
 
 import type { Params } from "nestjs-pino";
-import type { DestinationStream } from "pino";
+import type { DestinationStream, LoggerOptions } from "pino";
 
 import type { Env } from "../config/env.js";
+import { reportLogEntry } from "./error-reporting.js";
+
+/** Pino's number for `error`. */
+const ERROR_LEVEL = 50;
 
 const SECRET_FIELDS = [
   "password",
@@ -28,6 +32,12 @@ export function loggerOptions(env: Env, destination?: DestinationStream): Params
   const options = {
     level: env.LOG_LEVEL,
     redact: { paths: REDACTED_PATHS, censor: "[redacted]" },
+    hooks: {
+      logMethod(args, method, level) {
+        if (level >= ERROR_LEVEL) reportLogEntry(args, this.bindings());
+        method.apply(this, args);
+      },
+    } satisfies LoggerOptions["hooks"],
     genReqId: (req: IncomingMessage) => req.id,
     // Headers and bodies are left out: they hold credentials and personal data.
     serializers: {

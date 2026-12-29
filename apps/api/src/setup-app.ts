@@ -11,13 +11,14 @@ import { setupOpenApi } from "./openapi.js";
 export async function setupApp(app: NestExpressApplication): Promise<void> {
   app.useLogger(app.get(Logger));
   app.disable("x-powered-by");
-  app.set("trust proxy", app.get(Env).TRUST_PROXY);
+  const env = app.get(Env);
+  app.set("trust proxy", env.TRUST_PROXY);
   app.use(assignRequestId);
   app.setGlobalPrefix("v1");
   app.useGlobalPipes(createValidationPipe());
   app.useGlobalFilters(new ApiExceptionFilter());
   app.enableShutdownHooks();
-  setupOpenApi(app);
+  if (env.API_DOCS_ENABLED ?? env.NODE_ENV !== "production") setupOpenApi(app);
   await app.init();
   app.use(unknownPath);
 }

@@ -22,6 +22,7 @@ const env = parseEnv({
   S3_SECRET_ACCESS_KEY: "unused",
   RESEND_API_KEY: "unused",
   EMAIL_FROM: "unused@example.com",
+  ALLOW_SIMULATED_PAYMENTS: "true",
 });
 const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(env), { logger: ["error"] });
 await setupApp(app);

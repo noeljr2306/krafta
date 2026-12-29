@@ -40,6 +40,30 @@ S1 is fixed in the current app (`fix/signup-validation`). B3 must keep the same 
 | D3 | Ratings are not checked to be whole numbers. | `app/actions/review.ts:30` | B8 |
 | D4 | Skills and categories are comma-separated text. | `prisma/schema.prisma` | New columns added; filled by the phase 2 conversion |
 
+## Proof in the API
+
+Tests in `apps/api/test` that fail if the behaviour comes back:
+
+| Issue | Test file |
+|---|---|
+| S1 | `auth` |
+| S2 | `id-documents`, `move-ids` |
+| S4 | `create-admin` |
+| S5 | `rate-limits` |
+| S6, F-3, F-7, F-8, F-9 | `bookings` |
+| F-1 | `technician-profile` |
+| F-2, F-4, F-6 | `bookings`, `payments` |
+| F-5, F-11 | `disputes` |
+| F-7 (listing) | `technician-search` |
+| F-10 | `admin` |
+| D1 | `bookings`, `payments`, `disputes` |
+| D2, D3 | `reviews` |
+| D4 | `migrations` |
+| O1, O3 | `repository` |
+| O2 | `seed-guard` |
+
+S3 exists only in the web app, which keeps it until F6. S4 and S5 also remain in the web app's own login until F2.
+
 ## Operations
 
 | # | Issue | Where | Fixed by |

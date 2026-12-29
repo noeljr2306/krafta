@@ -17,7 +17,7 @@ const STORAGE = {
   S3_SECRET_ACCESS_KEY: "hunter2-storage",
 };
 const EMAIL = { RESEND_API_KEY: "re_hunter2", EMAIL_FROM: "Krafta <no-reply@example.com>" };
-const REQUIRED = { DATABASE_URL, JWT_SECRET, ...STORAGE, ...EMAIL };
+const REQUIRED = { DATABASE_URL, JWT_SECRET, ...STORAGE, ...EMAIL, ALLOW_SIMULATED_PAYMENTS: "true" };
 
 describe("parseEnv", () => {
   it("applies defaults and converts the port", () => {
@@ -34,13 +34,15 @@ describe("parseEnv", () => {
       AUTO_RELEASE_ENABLED: false,
       ID_RETENTION_ENABLED: false,
       ...EMAIL,
+      ALLOW_SIMULATED_PAYMENTS: true,
+      SENTRY_ENVIRONMENT: "production",
     });
     assert.equal(parseEnv({ ...REQUIRED, PORT: "8080" }).PORT, 8080);
   });
 
   it("reads the payment operations that should fail", () => {
     const parse = (SIMULATED_PAYMENT_FAILURES: string) =>
-      parseEnv({ ...REQUIRED, SIMULATED_PAYMENT_FAILURES }).SIMULATED_PAYMENT_FAILURES;
+      parseEnv({ ...REQUIRED, NODE_ENV: "test", SIMULATED_PAYMENT_FAILURES }).SIMULATED_PAYMENT_FAILURES;
     assert.deepEqual(parse("hold, release"), ["hold", "release"]);
     assert.deepEqual(parse(""), []);
     assert.throws(() => parse("hold,steal"), /SIMULATED_PAYMENT_FAILURES/);
@@ -54,9 +56,19 @@ describe("parseEnv", () => {
     }
   });
 
+  it("needs simulated payments to be allowed in production, and never simulates failures there", () => {
+    for (const value of ["", "false"]) {
+      const env = { ...REQUIRED, ALLOW_SIMULATED_PAYMENTS: value };
+      assert.throws(() => parseEnv(env), /ALLOW_SIMULATED_PAYMENTS must be true in production/);
+      assert.ok(parseEnv({ ...env, NODE_ENV: "development" }));
+    }
+    const failing = { ...REQUIRED, SIMULATED_PAYMENT_FAILURES: "hold" };
+    assert.throws(() => parseEnv(failing), /SIMULATED_PAYMENT_FAILURES must not be set in production/);
+  });
+
   it("names a missing or empty variable", () => {
     const expected = { message: "Invalid environment variables:\n  - DATABASE_URL is required" };
-    assert.throws(() => parseEnv({ JWT_SECRET, ...STORAGE, ...EMAIL }), expected);
+    assert.throws(() => parseEnv({ ...REQUIRED, DATABASE_URL: undefined }), expected);
     assert.throws(() => parseEnv({ ...REQUIRED, DATABASE_URL: "" }), expected);
   });
 
@@ -73,10 +85,11 @@ describe("parseEnv", () => {
           S3_ACCESS_KEY_ID: "key",
           RESEND_API_KEY: "hunter2 hunter2",
           EMAIL_FROM: "hunter2",
+          SENTRY_DSN: "hunter2",
         }),
       (error) => {
         assert.ok(error instanceof InvalidEnvError);
-        assert.equal(error.problems.length, 8);
+        assert.equal(error.problems.length, 9);
         assert.doesNotMatch(error.message, /hunter2/);
         return true;
       },

@@ -6,6 +6,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 
 import { AppModule } from "./app.module.js";
 import { type Env, InvalidEnvError, parseEnv } from "./config/env.js";
+import { startErrorReporting } from "./logging/error-reporting.js";
 import { setupApp } from "./setup-app.js";
 
 function readEnv(): Env {
@@ -19,6 +20,7 @@ function readEnv(): Env {
 }
 
 const env = readEnv();
+startErrorReporting(env);
 const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(env), { bufferLogs: true });
 await setupApp(app);
 await app.listen(env.PORT);

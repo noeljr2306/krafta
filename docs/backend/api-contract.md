@@ -47,7 +47,7 @@ For `VALIDATION_FAILED`, `details.fields` maps each invalid field to its message
 
 New passwords need at least 8 characters and at most 72 bytes. Existing 6-character passwords still work. New emails are stored in lower case.
 
-Refresh errors: `SESSION_REVOKED` (ended, expired, or an old token was reused) and `UNAUTHENTICATED` (not a token issued by the API) both mean signing in again. Parallel refreshes with one token return the same new refresh token for 30 seconds.
+Refresh errors: `SESSION_REVOKED` (ended, expired, or an old token was reused) and `UNAUTHENTICATED` (not a token issued by the API) both mean signing in again. `ACCOUNT_DEACTIVATED` means that signing in will not work either. Parallel refreshes with one token return the same new refresh token for 30 seconds.
 
 | Rate limit | Allowed |
 |---|---|
@@ -154,6 +154,10 @@ Approving and rejecting return `{ id, status, rejectionReason }` and are recorde
 ## Health
 
 `GET /health` (Public) checks the database. It returns `{ "status": "ok" }`, or 503 `SERVICE_UNAVAILABLE` when the database cannot be reached.
+
+## Documentation
+
+`GET /docs` (Swagger UI) and `GET /docs-json` are outside `/v1` and have no access check, so production answers 404 unless `API_DOCS_ENABLED=true`.
 
 ## Mapping from the current app
 

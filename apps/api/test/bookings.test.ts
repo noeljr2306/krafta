@@ -390,6 +390,22 @@ describe("bookings", () => {
       assertInvalid(await get("customer", "?status=PENDING,NOPE"), "status");
     });
 
+    // Cash and disputed bookings were missing from both dashboards in the old app.
+    it("shows both sides a booking in every status", async () => {
+      const added = await Promise.all(Object.values(BookingStatus).map((status) => add({ status })));
+      try {
+        for (const caller of ["customer", "pro"] as const) {
+          const listed = new Map((await list(caller)).map(({ id, status }) => [id, status]));
+          for (const { id, status } of added) {
+            assert.equal(listed.get(id), status, `${caller}: ${status}`);
+            assert.ok((await list(caller, `?status=${status}`)).some((booking) => booking.id === id), `${caller}: ${status}`);
+          }
+        }
+      } finally {
+        await prisma.booking.deleteMany({ where: { id: { in: added.map(({ id }) => id) } } });
+      }
+    });
+
     it("pages through every booking once", async () => {
       const seen: string[] = [];
       let cursor: string | null = "";

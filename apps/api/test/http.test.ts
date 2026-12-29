@@ -145,4 +145,21 @@ describe("HTTP conventions", () => {
     assert.ok(res.body.paths["/v1/health"].get);
     assert.ok(res.body.components.schemas.ErrorResponse);
   });
+
+  it("hides the documentation in production unless it is turned on", async () => {
+    const production = {
+      ...{ NODE_ENV: "production", ALLOW_SIMULATED_PAYMENTS: "true" },
+      ...{ S3_SECRET_ACCESS_KEY: "not-the-example", RESEND_API_KEY: "unused", EMAIL_FROM: "unused@example.com" },
+    };
+    for (const [settings, status] of [[{}, 404], [{ API_DOCS_ENABLED: "true" }, 200]] as const) {
+      const { app } = await createTestApp("postgresql://localhost:1/unused", [], { ...production, ...settings });
+      try {
+        for (const path of ["/docs-json", "/docs/"]) {
+          assert.equal((await request(app.getHttpServer()).get(path)).status, status, path);
+        }
+      } finally {
+        await app.close();
+      }
+    }
+  });
 });
