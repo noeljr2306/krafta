@@ -1,4 +1,4 @@
-import { type Booking, BookingStatus, Role } from "@prisma/client";
+import { type Booking, BookingStatus, type Prisma, Role } from "@prisma/client";
 
 /** Who acts on a booking. `SYSTEM` is the auto-release job. */
 export type Actor = Role | "SYSTEM";
@@ -16,11 +16,11 @@ export type Action =
   | "resolve";
 
 /** Actions that have a route. The others are refused and never listed in `allowedActions`. */
-export const BUILT_ACTIONS = ["accept", "reject", "cancel"] as const satisfies Action[];
+export const BUILT_ACTIONS = ["accept", "reject", "pay", "work-done", "release", "confirm-cash", "cancel"] as const satisfies Action[];
 export type BuiltAction = (typeof BUILT_ACTIONS)[number];
 
 type Condition = Partial<Pick<Booking, "cashConfirmedByPro" | "cashConfirmedByCustomer" | "workDoneAt">>;
-export type BookingState = Pick<Booking, "status"> & Required<Condition>;
+export type BookingState = Pick<Booking, "status" | "priceQuoted"> & Required<Condition>;
 
 interface Transition {
   action: Action;
@@ -29,6 +29,8 @@ interface Transition {
   to: BookingStatus;
   /** Values the booking must also have. Checked again by the update itself. */
   when?: Condition;
+  /** The old app could accept a booking without a price. */
+  needsPrice?: true;
 }
 
 const { PENDING, ACCEPTED, CASH_PENDING, PAID, DISPUTED, REJECTED, COMPLETED, CANCELLED } = BookingStatus;
@@ -50,8 +52,8 @@ export const TRANSITIONS: readonly Transition[] = [
   },
 
   // The payment method decides between these two.
-  { action: "pay", by: CUSTOMER, from: ACCEPTED, to: PAID },
-  { action: "pay", by: CUSTOMER, from: ACCEPTED, to: CASH_PENDING },
+  { action: "pay", by: CUSTOMER, from: ACCEPTED, to: PAID, needsPrice: true },
+  { action: "pay", by: CUSTOMER, from: ACCEPTED, to: CASH_PENDING, needsPrice: true },
 
   // Only the second confirmation completes the booking. The first leaves it CASH_PENDING.
   { action: "confirm-cash", by: CUSTOMER, from: CASH_PENDING, to: COMPLETED, when: { cashConfirmedByCustomer: false } },
@@ -72,16 +74,29 @@ export const TRANSITIONS: readonly Transition[] = [
 /** The transitions this actor can make now. */
 function available(actor: Actor, booking: BookingState): Transition[] {
   return TRANSITIONS.filter(
-    ({ by, from, when = {} }) =>
+    ({ by, from, when = {}, needsPrice }) =>
       by === actor &&
       from === booking.status &&
+      (!needsPrice || (booking.priceQuoted ?? 0) > 0) &&
       (Object.keys(when) as (keyof Condition)[]).every((field) => booking[field] === when[field]),
   );
 }
 
-/** Undefined when the action is not allowed. */
-export function findTransition(action: BuiltAction, actor: Actor, booking: BookingState): Transition | undefined {
-  return available(actor, booking).find((transition) => transition.action === action);
+/** Undefined when the action is not allowed. `to` chooses between transitions that share an action. */
+export function findTransition(
+  action: BuiltAction,
+  actor: Actor,
+  booking: BookingState,
+  to?: BookingStatus,
+): Transition | undefined {
+  return available(actor, booking).find(
+    (transition) => transition.action === action && (to === undefined || transition.to === to),
+  );
+}
+
+/** Matches the booking only while the transition is still allowed. */
+export function stillAllowed(id: string, { from, when, needsPrice }: Transition): Prisma.BookingWhereInput {
+  return { ...when, id, status: from, ...(needsPrice && { priceQuoted: { gt: 0 } }) };
 }
 
 export function allowedActions(actor: Actor, booking: BookingState): BuiltAction[] {

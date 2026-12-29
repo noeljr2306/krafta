@@ -18,6 +18,7 @@ import {
   CancelBookingDto,
   CreateBookingDto,
   ListBookingsDto,
+  PayBookingDto,
 } from "./bookings.dto.js";
 import { BookingsService } from "./bookings.service.js";
 
@@ -87,5 +88,45 @@ export class BookingsController {
     @Body() body?: CancelBookingDto,
   ): Promise<BookingResponse> {
     return this.bookings.cancel(user, id, body?.reason);
+  }
+
+  @Post(":id/pay")
+  @HttpCode(200)
+  @Roles("CUSTOMER")
+  @ApiOperation({ summary: "Pay an accepted booking into escrow, or choose cash" })
+  @ApiOkResponse({ type: BookingResponse })
+  pay(
+    @CurrentUser() user: CurrentUserData,
+    @Param("id") id: string,
+    @Body() body: PayBookingDto,
+  ): Promise<BookingResponse> {
+    return this.bookings.pay(user, id, body);
+  }
+
+  @Post(":id/work-done")
+  @HttpCode(200)
+  @Roles("PROFESSIONAL")
+  @ApiOperation({ summary: "Mark the work done, which starts the 48-hour release countdown" })
+  @ApiOkResponse({ type: BookingResponse })
+  workDone(@CurrentUser() user: CurrentUserData, @Param("id") id: string): Promise<BookingResponse> {
+    return this.bookings.workDone(user, id);
+  }
+
+  @Post(":id/release")
+  @HttpCode(200)
+  @Roles("CUSTOMER")
+  @ApiOperation({ summary: "Release the held money to the professional" })
+  @ApiOkResponse({ type: BookingResponse })
+  release(@CurrentUser() user: CurrentUserData, @Param("id") id: string): Promise<BookingResponse> {
+    return this.bookings.release(user, id);
+  }
+
+  @Post(":id/confirm-cash")
+  @HttpCode(200)
+  @Roles("CUSTOMER", "PROFESSIONAL")
+  @ApiOperation({ summary: "Confirm the caller's side of a cash payment" })
+  @ApiOkResponse({ type: BookingResponse })
+  confirmCash(@CurrentUser() user: CurrentUserData, @Param("id") id: string): Promise<BookingResponse> {
+    return this.bookings.confirmCash(user, id);
   }
 }

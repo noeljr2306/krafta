@@ -29,8 +29,17 @@ describe("parseEnv", () => {
       TRUST_PROXY: 0,
       ...STORAGE,
       S3_REGION: "us-east-1",
+      SIMULATED_PAYMENT_FAILURES: [],
     });
     assert.equal(parseEnv({ ...REQUIRED, PORT: "8080" }).PORT, 8080);
+  });
+
+  it("reads the payment operations that should fail", () => {
+    const parse = (SIMULATED_PAYMENT_FAILURES: string) =>
+      parseEnv({ ...REQUIRED, SIMULATED_PAYMENT_FAILURES }).SIMULATED_PAYMENT_FAILURES;
+    assert.deepEqual(parse("hold, release"), ["hold", "release"]);
+    assert.deepEqual(parse(""), []);
+    assert.throws(() => parse("hold,steal"), /SIMULATED_PAYMENT_FAILURES/);
   });
 
   it("names a missing or empty variable", () => {

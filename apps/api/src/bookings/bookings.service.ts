@@ -1,10 +1,11 @@
 import { Injectable } from "@nestjs/common";
-import { ApplicationStatus, BookingStatus, Prisma, Role } from "@prisma/client";
+import { ApplicationStatus, BookingStatus, EscrowStatus, PaymentMethod, Prisma, Role } from "@prisma/client";
 
 import type { CurrentUserData } from "../auth/decorators.js";
 import { ApiException } from "../errors/api-exception.js";
 import { decodeCursor, encodeCursor, isId, isIsoDate } from "../pagination/cursor.js";
 import { DEFAULT_LIMIT } from "../pagination/page-query.dto.js";
+import { type Money, PaymentsService } from "../payments/payments.service.js";
 import { PrismaService } from "../prisma/prisma.service.js";
 import type {
   AcceptBookingDto,
@@ -12,8 +13,9 @@ import type {
   BookingResponse,
   CreateBookingDto,
   ListBookingsDto,
+  PayBookingDto,
 } from "./bookings.dto.js";
-import { allowedActions, type BuiltAction, findTransition } from "./state-machine.js";
+import { allowedActions, type BuiltAction, findTransition, stillAllowed } from "./state-machine.js";
 
 const PERSON = { select: { name: true, image: true, phone: true } } satisfies Prisma.UserDefaultArgs;
 const WITH_PEOPLE = {
@@ -25,12 +27,34 @@ type BookingWithPeople = Prisma.BookingGetPayload<{ include: typeof WITH_PEOPLE 
 /** Statuses in which the two sides do not see each other's phone number. */
 const PHONE_HIDDEN: BookingStatus[] = [BookingStatus.PENDING, BookingStatus.REJECTED, BookingStatus.CANCELLED];
 
-const PAST_TENSE: Record<BuiltAction, string> = { accept: "accepted", reject: "rejected", cancel: "cancelled" };
+const PAST_TENSE: Record<BuiltAction, string> = {
+  accept: "accepted",
+  reject: "rejected",
+  cancel: "cancelled",
+  pay: "paid",
+  "work-done": "marked as done",
+  release: "released",
+  "confirm-cash": "confirmed as paid in cash",
+};
+
+const HOURS_48 = 48 * 60 * 60 * 1000;
+
+interface Effects {
+  /** The other columns to set. A `status` here replaces the transition's own. */
+  changes?: (booking: BookingWithPeople) => Prisma.BookingUncheckedUpdateManyInput;
+  /** Runs after the update in the same transaction. If it throws, nothing changes. */
+  then?: (tx: Prisma.TransactionClient, money: Money, booking: BookingWithPeople) => Promise<void>;
+  /** Chooses between transitions that share an action. */
+  to?: BookingStatus;
+}
 
 /** The only place that changes a booking's status. */
 @Injectable()
 export class BookingsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly payments: PaymentsService,
+  ) {}
 
   async create(user: CurrentUserData, dto: CreateBookingDto): Promise<BookingResponse> {
     const { technicianId, description, address, scheduledFor } = dto;
@@ -72,46 +96,94 @@ export class BookingsService {
   }
 
   accept(user: CurrentUserData, id: string, dto: AcceptBookingDto): Promise<BookingResponse> {
-    return this.act(user, id, "accept", (booking) => {
-      const scheduledFor = dto.scheduledFor ?? booking.scheduledFor;
-      if (!scheduledFor || scheduledFor <= new Date()) {
-        throw new ApiException("VALIDATION_FAILED", "Some fields are invalid", {
-          fields: { scheduledFor: ["scheduledFor is required, because the customer did not set a future date"] },
-        });
-      }
-      return { priceQuoted: dto.priceQuoted, scheduledFor };
+    return this.act(user, id, "accept", {
+      changes: (booking) => {
+        const scheduledFor = dto.scheduledFor ?? booking.scheduledFor;
+        if (!scheduledFor || scheduledFor <= new Date()) {
+          throw new ApiException("VALIDATION_FAILED", "Some fields are invalid", {
+            fields: { scheduledFor: ["scheduledFor is required, because the customer did not set a future date"] },
+          });
+        }
+        return { priceQuoted: dto.priceQuoted, scheduledFor };
+      },
     });
   }
 
   reject(user: CurrentUserData, id: string): Promise<BookingResponse> {
-    return this.act(user, id, "reject", () => ({}));
+    return this.act(user, id, "reject");
   }
 
   cancel(user: CurrentUserData, id: string, reason?: string): Promise<BookingResponse> {
-    return this.act(user, id, "cancel", () => ({
-      cancelledAt: new Date(),
-      cancelledById: user.id,
-      cancelReason: reason,
-    }));
+    return this.act(user, id, "cancel", {
+      changes: () => ({ cancelledAt: new Date(), cancelledById: user.id, cancelReason: reason }),
+    });
   }
 
-  /** Makes a transition from the state machine. `changes` gives the other columns to set. */
+  pay(user: CurrentUserData, id: string, { method }: PayBookingDto): Promise<BookingResponse> {
+    if (method === PaymentMethod.CASH) {
+      return this.act(user, id, "pay", {
+        to: BookingStatus.CASH_PENDING,
+        changes: () => ({ paymentMethod: PaymentMethod.CASH }),
+      });
+    }
+    return this.act(user, id, "pay", {
+      to: BookingStatus.PAID,
+      changes: () => ({ paymentMethod: PaymentMethod.ESCROW, escrowStatus: EscrowStatus.HELD }),
+      // The price is only set on accepting, so it cannot have changed since the booking was read.
+      then: (_tx, money, { priceQuoted }) => money.hold(priceQuoted ?? 0),
+    });
+  }
+
+  /** Starts the release countdown. The status stays PAID. */
+  workDone(user: CurrentUserData, id: string): Promise<BookingResponse> {
+    return this.act(user, id, "work-done", {
+      changes: () => {
+        const workDoneAt = new Date();
+        return { workDoneAt, escrowDeadline: new Date(workDoneAt.getTime() + HOURS_48) };
+      },
+    });
+  }
+
+  release(user: CurrentUserData, id: string): Promise<BookingResponse> {
+    return this.act(user, id, "release", {
+      changes: () => ({ completedAt: new Date(), escrowStatus: EscrowStatus.RELEASED }),
+      then: (_tx, money) => money.release(),
+    });
+  }
+
+  /** Records the caller's side. The second confirmation completes the booking. */
+  confirmCash(user: CurrentUserData, id: string): Promise<BookingResponse> {
+    const side = user.role === Role.PROFESSIONAL ? "cashConfirmedByPro" : "cashConfirmedByCustomer";
+    return this.act(user, id, "confirm-cash", {
+      changes: () => ({ [side]: true, status: BookingStatus.CASH_PENDING }),
+      // The first update locked the row, so the later of two confirmations at once sees both.
+      then: async (tx) => {
+        await tx.booking.updateMany({
+          where: { id, cashConfirmedByPro: true, cashConfirmedByCustomer: true },
+          data: { status: BookingStatus.COMPLETED, completedAt: new Date() },
+        });
+      },
+    });
+  }
+
+  /** Makes a transition from the state machine. */
   private async act(
     user: CurrentUserData,
     id: string,
     action: BuiltAction,
-    changes: (booking: BookingWithPeople) => Prisma.BookingUncheckedUpdateManyInput,
+    { changes, then, to }: Effects = {},
   ): Promise<BookingResponse> {
     const booking = await this.load(user, id);
-    const transition = findTransition(action, user.role, booking);
+    const transition = findTransition(action, user.role, booking, to);
     if (!transition) throw notAllowed(action);
+    const data = { status: transition.to, ...changes?.(booking) };
 
-    // Conditional, so that of two requests at once only one succeeds.
-    const { count } = await this.prisma.booking.updateMany({
-      where: { ...transition.when, id, status: transition.from },
-      data: { ...changes(booking), status: transition.to },
+    await this.payments.transaction(id, async (tx, money) => {
+      // Conditional, so that of two requests at once only one succeeds.
+      const { count } = await tx.booking.updateMany({ where: stillAllowed(id, transition), data });
+      if (count === 0) throw notAllowed(action);
+      await then?.(tx, money, booking);
     });
-    if (count === 0) throw notAllowed(action);
     return this.get(user, id);
   }
 

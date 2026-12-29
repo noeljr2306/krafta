@@ -41,8 +41,8 @@ Statuses are unchanged from the current schema. Anything not listed is refused w
 | `PENDING` | `ACCEPTED` | Professional | Price above 0 and a future date are both required |
 | `PENDING` | `REJECTED` | Professional | |
 | `PENDING`, `ACCEPTED` | `CANCELLED` | Customer | |
-| `ACCEPTED` | `PAID` | Customer | Provider hold succeeds. Ledger `HOLD`, escrow `HELD` |
-| `ACCEPTED` | `CASH_PENDING` | Customer | |
+| `ACCEPTED` | `PAID` | Customer | Price above 0. Provider hold succeeds. Ledger `HOLD`, escrow `HELD` |
+| `ACCEPTED` | `CASH_PENDING` | Customer | Price above 0 |
 | `CASH_PENDING` | `CANCELLED` | Customer | Neither side has confirmed cash |
 | `CASH_PENDING` | `COMPLETED` | Both | On the second confirmation. No ledger entry |
 | `PAID` | `COMPLETED` | Customer | Allowed at any time. Ledger `RELEASE`, escrow `RELEASED` |
@@ -57,7 +57,8 @@ Statuses are unchanged from the current schema. Anything not listed is refused w
 
 ### Concurrency
 - Change status with a conditional update (`WHERE id = ? AND status = ?`). If no row changes, return `INVALID_TRANSITION`.
-- Write the status and ledger entry in one transaction.
+- Write the status and ledger entry in one transaction. The provider is called inside it; see [architecture.md](../architecture.md#payments).
+- A release uses the amount and provider of the `HOLD`. If that provider is `legacy`, only the ledger entry is written, because no provider holds the money.
 - A partial unique index allows one `HOLD` per booking, and one `RELEASE` or `REFUND`. It is the last guard against paying twice.
 - Cash confirmations lock the booking row, so two simultaneous confirmations still complete it.
 

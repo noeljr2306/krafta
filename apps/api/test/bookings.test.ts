@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
-import { BookingStatus, type Prisma, PrismaClient } from "@prisma/client";
+import { BookingStatus, type Prisma } from "@prisma/client";
 import request, { type Response } from "supertest";
 
 import type { BookingResponse } from "../src/bookings/bookings.dto.js";
 import { PrismaService } from "../src/prisma/prisma.service.js";
 import { type SignedIn, signUp } from "./support/accounts.js";
+import { race } from "./support/race.js";
 import { createTestApp, type TestApp } from "./support/test-app.js";
 import { createTestDatabase } from "./support/test-database.js";
 
@@ -15,7 +16,8 @@ const inDays = (days: number) => new Date(Date.now() + days * DAY);
 const PRICE = 15_000;
 
 type Caller = "customer" | "pro" | "admin" | "otherCustomer" | "otherPro";
-type Action = "accept" | "reject" | "cancel";
+const ACTIONS = ["accept", "reject", "pay", "work-done", "release", "confirm-cash", "cancel"] as const;
+type Action = (typeof ACTIONS)[number];
 
 describe("bookings", () => {
   let databaseUrl: string;
@@ -53,8 +55,10 @@ describe("bookings", () => {
       .post(`/v1/bookings${path}`)
       .auth(users[caller].accessToken, { type: "bearer" })
       .send(body);
-  const bodyFor = (action: Action) =>
-    action === "accept" ? { priceQuoted: PRICE, scheduledFor: inDays(2).toISOString() } : undefined;
+  const bodyFor = (action: Action) => {
+    if (action === "accept") return { priceQuoted: PRICE, scheduledFor: inDays(2).toISOString() };
+    return action === "pay" ? { method: "ESCROW" } : undefined;
+  };
   const act = (caller: Caller, id: string, action: Action) => post(caller, `/${id}/${action}`, bodyFor(action));
 
   const add = (data: Partial<Prisma.BookingUncheckedCreateInput> = {}) =>
@@ -144,9 +148,13 @@ describe("bookings", () => {
     /** Written out here, so that a mistake in the state machine is caught. */
     const ALLOWED: Record<BookingStatus, Partial<Record<"customer" | "pro", Partial<Record<Action, BookingStatus>>>>> = {
       PENDING: { customer: { cancel: "CANCELLED" }, pro: { accept: "ACCEPTED", reject: "REJECTED" } },
-      ACCEPTED: { customer: { cancel: "CANCELLED" } },
-      CASH_PENDING: { customer: { cancel: "CANCELLED" } },
-      PAID: {},
+      ACCEPTED: { customer: { pay: "PAID", cancel: "CANCELLED" } },
+      // The first confirmation leaves the status as it is.
+      CASH_PENDING: {
+        customer: { "confirm-cash": "CASH_PENDING", cancel: "CANCELLED" },
+        pro: { "confirm-cash": "CASH_PENDING" },
+      },
+      PAID: { customer: { release: "COMPLETED" }, pro: { "work-done": "PAID" } },
       DISPUTED: {},
       REJECTED: {},
       COMPLETED: {},
@@ -156,6 +164,20 @@ describe("bookings", () => {
       accept: ["pro", "otherPro"],
       reject: ["pro", "otherPro"],
       cancel: ["customer", "otherCustomer"],
+      pay: ["customer", "otherCustomer"],
+      release: ["customer", "otherCustomer"],
+      "work-done": ["pro", "otherPro"],
+      "confirm-cash": ["customer", "otherCustomer", "pro", "otherPro"],
+    };
+    /** A price, and the ledger entry that a paid booking has. */
+    const addPriced = async (status: BookingStatus) => {
+      const booking = await add({ status, priceQuoted: status === "PENDING" ? null : PRICE });
+      if (status === "PAID") {
+        await prisma.ledgerEntry.create({
+          data: { bookingId: booking.id, type: "HOLD", amount: PRICE, provider: "simulated", reference: "test" },
+        });
+      }
+      return booking;
     };
     const CALLERS: Caller[] = ["customer", "pro", "admin", "otherCustomer", "otherPro"];
 
@@ -163,16 +185,16 @@ describe("bookings", () => {
       it(`allows only the listed actions on ${status}`, async () => {
         for (const caller of CALLERS) {
           const targets = caller === "customer" || caller === "pro" ? (ALLOWED[status][caller] ?? {}) : {};
-          const seen = await get(caller, `/${(await add({ status })).id}`);
+          const seen = await get(caller, `/${(await addPriced(status)).id}`);
           if (caller.startsWith("other")) {
             assertError(seen, 404, "NOT_FOUND");
           } else {
             assert.deepEqual((seen.body as BookingResponse).allowedActions, Object.keys(targets), `${caller} sees`);
           }
 
-          for (const action of ["accept", "reject", "cancel"] as const) {
+          for (const action of ACTIONS) {
             const label = `${caller} ${action}`;
-            const booking = await add({ status });
+            const booking = await addPriced(status);
             const res = await act(caller, booking.id, action);
             const target = targets[action];
             if (target) {
@@ -193,7 +215,8 @@ describe("bookings", () => {
     it("refuses to cancel once either side has confirmed cash", async () => {
       for (const side of [{ cashConfirmedByPro: true }, { cashConfirmedByCustomer: true }]) {
         const { id } = await add({ status: "CASH_PENDING", ...side });
-        assert.deepEqual((await get("customer", `/${id}`)).body.allowedActions, []);
+        const { allowedActions } = (await get("customer", `/${id}`)).body as BookingResponse;
+        assert.ok(!allowedActions.includes("cancel"));
         assertError(await act("customer", id, "cancel"), 409, "INVALID_TRANSITION");
         assert.equal((await find(id)).status, "CASH_PENDING");
       }
@@ -239,35 +262,11 @@ describe("bookings", () => {
       assertInvalid(await post("customer", `/${(await add()).id}/cancel`, { reason: "x".repeat(501) }), "reason");
     });
 
-    /** Holds the row until both requests have read the booking and wait to change it. */
-    async function race(id: string, first: () => Promise<Response>, second: () => Promise<Response>) {
-      const other = new PrismaClient({ datasourceUrl: databaseUrl });
-      try {
-        let responses: Promise<Response[]> | undefined;
-        await other.$transaction(async (tx) => {
-          await tx.$queryRaw`SELECT id FROM "Booking" WHERE id = ${id} FOR UPDATE`;
-          responses = Promise.all([first(), second()]);
-          for (const deadline = Date.now() + 8_000; ; ) {
-            const [row] = await tx.$queryRaw<{ waiting: number }[]>`
-              SELECT count(*)::int AS waiting FROM pg_stat_activity
-              WHERE datname = current_database() AND wait_event_type = 'Lock'`;
-            if (row?.waiting === 2) break;
-            assert.ok(Date.now() < deadline, "both requests should be waiting for the row");
-            await new Promise((resolve) => setTimeout(resolve, 10));
-          }
-        }, { timeout: 10_000 });
-        assert.ok(responses);
-        return await responses;
-      } finally {
-        await other.$disconnect();
-      }
-    }
-
     it("lets one of a simultaneous accept and cancel win", async () => {
       for (const order of [["accept", "cancel"], ["cancel", "accept"]] as const) {
         const { id } = await add();
         const send = (action: Action) => () => act(action === "cancel" ? "customer" : "pro", id, action);
-        const responses = await race(id, send(order[0]), send(order[1]));
+        const responses = await race(databaseUrl, id, send(order[0]), send(order[1]));
         const winner = responses.findIndex(({ status }) => status === 200);
         const loser = responses[1 - winner];
         assert.ok(winner >= 0 && loser);
@@ -284,7 +283,7 @@ describe("bookings", () => {
     it("lets one of two simultaneous accepts win", async () => {
       const { id } = await add();
       const accept = () => act("pro", id, "accept");
-      const responses = await race(id, accept, accept);
+      const responses = await race(databaseUrl, id, accept, accept);
       assert.deepEqual(responses.map(({ status }) => status).sort(), [200, 409]);
     });
   });
@@ -321,6 +320,7 @@ describe("bookings", () => {
     let ids: string[];
 
     before(async () => {
+      await prisma.ledgerEntry.deleteMany();
       await prisma.booking.deleteMany();
       const at = (hour: number) => new Date(Date.UTC(2026, 0, 1, hour));
       const rows = [

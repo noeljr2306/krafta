@@ -105,18 +105,20 @@ Transition rules are in [data-model.md](data-model.md). Every action returns the
 | `POST /bookings/:id/accept` | Pro | `{ priceQuoted, scheduledFor }`. The date may be omitted if the customer set a future one |
 | `POST /bookings/:id/reject` | Pro | |
 | `POST /bookings/:id/cancel` | Customer | `{ reason? }` |
-| `POST /bookings/:id/pay` | Customer | `{ method: "ESCROW" \| "CASH" }` |
-| `POST /bookings/:id/work-done` | Pro | Starts the 48h release countdown |
-| `POST /bookings/:id/release` | Customer | |
-| `POST /bookings/:id/confirm-cash` | Customer, Pro | Records the caller's side |
+| `POST /bookings/:id/pay` | Customer | `{ method: "ESCROW" \| "CASH" }`. Escrow gives `PAID`, cash gives `CASH_PENDING` |
+| `POST /bookings/:id/work-done` | Pro | Once. Starts the 48h release countdown |
+| `POST /bookings/:id/release` | Customer | Pays out the amount held |
+| `POST /bookings/:id/confirm-cash` | Customer, Pro | Records the caller's side, once. The second side completes the booking |
 | `POST /bookings/:id/dispute` | Customer | `{ reason }` |
 | `POST /bookings/:id/review` | Customer | `{ rating, comment }`. Whole number from 1 to 5 |
 
-A booking includes `allowedActions` for the caller, for example `["pay", "cancel"]`. Clients show buttons from this list and do not repeat the rules. It names only actions that already have a route: `accept`, `reject` and `cancel` so far.
+A booking includes `allowedActions` for the caller, for example `["pay", "cancel"]`. Clients show buttons from this list and do not repeat the rules. It names only actions that already have a route: `accept`, `reject`, `pay`, `work-done`, `release`, `confirm-cash` and `cancel` so far.
 
 **Creating:** `TECHNICIAN_UNAVAILABLE` means the professional is not approved, not active or does not exist.
 
 **Accepting:** the price is a whole number from 1 to 10,000,000. Without a future date from either side, the answer is `VALIDATION_FAILED` for `scheduledFor`.
+
+**Paying:** a booking that the old app accepted without a price cannot be paid, only cancelled. `PAYMENT_PROVIDER_ERROR` means the booking has not changed, and trying again never charges twice. A release is refused with `INVALID_TRANSITION` if the ledger has no `HOLD` for the booking.
 
 **Dates** sent to the API must be in the future and include a time zone, such as `Z` or `+01:00`.
 

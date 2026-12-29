@@ -2,6 +2,7 @@ import { plainToInstance, Transform } from "class-transformer";
 import { IsIn, IsInt, IsNotEmpty, IsString, IsUrl, Matches, Max, Min, MinLength, validateSync } from "class-validator";
 
 import { isLocalHost } from "../database/hosts.js";
+import { PAYMENT_OPERATIONS, type PaymentOperation } from "../payments/payment-provider.js";
 
 const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
 
@@ -60,10 +61,18 @@ export class Env extends StorageEnv {
   @Min(0)
   @Max(10)
   TRUST_PROXY: number = 0;
+
+  /** Operations that the simulated payment provider refuses, separated by commas, to try out failures. */
+  @Transform(({ value }) => String(value).split(",").map((item) => item.trim()).filter(Boolean))
+  @IsIn(PAYMENT_OPERATIONS, { each: true })
+  SIMULATED_PAYMENT_FAILURES: PaymentOperation[] = [];
 }
 
 const STORAGE_KEYS = ["S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"];
-const KEYS = ["NODE_ENV", "PORT", "LOG_LEVEL", "DATABASE_URL", "JWT_SECRET", "TRUST_PROXY", ...STORAGE_KEYS];
+const KEYS = [
+  ...["NODE_ENV", "PORT", "LOG_LEVEL", "DATABASE_URL", "JWT_SECRET", "TRUST_PROXY", "SIMULATED_PAYMENT_FAILURES"],
+  ...STORAGE_KEYS,
+];
 
 /** Secrets from .env.example, which are public. */
 const EXAMPLE_JWT_SECRET = "local-development";

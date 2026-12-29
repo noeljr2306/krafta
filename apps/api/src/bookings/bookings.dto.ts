@@ -54,6 +54,12 @@ export class CancelBookingDto {
   reason?: string;
 }
 
+export class PayBookingDto {
+  @ApiProperty({ enum: PaymentMethod, enumName: "PaymentMethod", description: "ESCROW holds the money until release" })
+  @IsIn(Object.values(PaymentMethod))
+  method!: PaymentMethod;
+}
+
 const toStatuses = ({ value }: { value: unknown }) => {
   const text = blankToUndefined({ value });
   return typeof text === "string" ? text.split(",").map((status) => status.trim()) : text;

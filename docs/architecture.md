@@ -71,13 +71,23 @@ Route protection in the web app is for user experience only. The API enforces ac
 ## Payments
 
 ```ts
-interface PaymentProvider {
-  hold(input: { bookingId: string; amount: number }): Promise<{ reference: string }>;
-  release(input: { reference: string; amount: number }): Promise<void>;
-  refund(input: { reference: string; amount: number }): Promise<void>;
+abstract class PaymentProvider {
+  name: string;
+  hold(input: { idempotencyKey: string; bookingId: string; amount: number }): Promise<{ reference: string }>;
+  release(input: { idempotencyKey: string; reference: string; amount: number }): Promise<void>;
+  refund(input: { idempotencyKey: string; reference: string; amount: number }): Promise<void>;
 }
 ```
 
-Every movement is written to an append-only ledger. The simulated provider succeeds immediately.
+Every movement is written to an append-only ledger. The simulated provider succeeds immediately. `SIMULATED_PAYMENT_FAILURES` makes the operations it names fail.
+
+**Order of work:** each payment is one database transaction in `PaymentsService`.
+1. Change the booking with a conditional update. This locks the row, so a competing request never reaches the provider.
+2. Call the provider, for at most 10 seconds. If it fails or does not answer, everything is undone and the answer is `PAYMENT_PROVIDER_ERROR`.
+3. Commit. The `RELEASE` entry is written before the provider call, so the unique index stops a second payout before money moves.
+
+**If the provider succeeds but the commit fails:** the booking is unchanged, and an error is logged with the booking ID and the provider's reference. Trying again sends the same key (`hold:<bookingId>` or `release:<bookingId>`), so the provider repeats its first result and no money moves twice.
+
+**Known gap:** after such a failure, or a hold that timed out, the customer can cancel or choose cash instead of trying again. The hold then stays with the provider and must be refunded by hand. The pending-payment state below closes this, and is required before real money is used.
 
 Real providers confirm asynchronously, so adding one also needs a pending-payment state, webhooks with signature checks, idempotency keys, and professionals' bank details. Check legal requirements for holding customer money in Nigeria before going live.
