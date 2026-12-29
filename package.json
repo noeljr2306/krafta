@@ -26,6 +26,7 @@
     "db:seed": "npm run db:seed -w api --",
     "openapi:export": "npm run openapi:export -w api --",
     "client:generate": "npm run openapi:export && npm run generate -w @krafta/api-client --",
-    "client:check": "npm run client:generate && git diff --exit-code -- packages/api-client/src/schema.ts"
+    "client:check": "npm run client:generate && git diff --exit-code -- packages/api-client/src/schema.ts",
+    "container:check": "bash apps/api/scripts/container-check.sh"
   }
 }

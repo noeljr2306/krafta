@@ -8,7 +8,8 @@
     "generate": "openapi-typescript ../../apps/api/openapi.json --output src/schema.ts --root-types --root-types-no-schema-prefix",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "example": "tsx examples/create-booking.ts"
+    "example": "tsx examples/create-booking.ts",
+    "journeys": "tsx examples/journeys.ts"
   },
   "dependencies": {
     "openapi-fetch": "^0.17.0"

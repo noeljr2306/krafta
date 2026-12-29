@@ -34,4 +34,10 @@ Commit the changed `src/schema.ts` with the API change. CI runs `npm run client:
 npm run example -w @krafta/api-client
 ```
 
-Set `API_URL`, `CUSTOMER_EMAIL` and `CUSTOMER_PASSWORD` to use another local API or account.
+`examples/journeys.ts` takes bookings from signup to the end by escrow, cash and dispute. It creates its own customer and professional, and needs an admin: the one from the demo data, or `ADMIN_EMAIL` and `ADMIN_PASSWORD`. It refuses an API on another machine.
+
+```bash
+npm run journeys -w @krafta/api-client
+```
+
+For the first example, set `API_URL`, `CUSTOMER_EMAIL` and `CUSTOMER_PASSWORD` to use another local API or account.

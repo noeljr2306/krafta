@@ -67,3 +67,18 @@ jobs:
       - run: npm run example -w @krafta/api-client
       - if: failure()
         run: cat api.log
+
+  # Production settings, the three journeys, a clean stop, and a backup restored into another database.
+  container:
+    name: Production container
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: docker compose up -d --wait postgres
+      - run: npm run container:check

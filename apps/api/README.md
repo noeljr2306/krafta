@@ -1,6 +1,6 @@
 # Krafta API
 
-NestJS API that will hold all business rules. Design: [architecture](../../docs/architecture.md), [endpoints and errors](../../docs/backend/api-contract.md).
+NestJS API that holds the business rules. Design: [architecture](../../docs/architecture.md), [endpoints and errors](../../docs/backend/api-contract.md), [deploying](../../docs/backend/deploy.md).
 
 ## Run it
 
@@ -66,10 +66,13 @@ Every response in these tests is compared with the OpenAPI document. Status 599 
 
 Files go to the bucket `krafta-test` in the local store, which the tests create. `TEST_S3_ENDPOINT` changes the address, also only to this machine.
 
+`npm run container:check`, from the root, builds the production image and runs it with production settings in a throwaway database and file store. It needs `services:up` and Linux. It runs the [journeys](../../packages/api-client/README.md#try-it), then checks the ledger, a clean stop and a restored backup.
+
 ## Conventions
 
 - Settings: add the variable to `src/config/env.ts` and `.env.example`, then inject `Env`.
 - Errors: throw `ApiException` with a code from `src/errors/api-exception.ts`. Unexpected errors reach the client only as `INTERNAL_ERROR`.
+- Error tracking: log at `error` with the cause in `err`, and it also goes to Sentry. Only the fields listed in `src/logging/error-reporting.ts` are sent with it. An `ApiException` is not sent, so log its cause where you throw it.
 - Documentation: give a controller `@ApiDefaultResponse({ type: ErrorResponse })`, and each route its response type and `@ApiErrors()` with the codes it can return. Read headers with `@RequestHeader()`, because `@Headers()` makes them required in the client.
 - Access: every route needs an access token. Use `@Public()` to open one, `@Roles("ADMIN")` to limit it, and `@RequireActive()` where a deactivated user must be stopped at once, such as payments. Admin routes always check this. `@CurrentUser()` gives the caller.
 - Rate limits: `src/auth/rate-limiter.ts`. Behind a reverse proxy, set `TRUST_PROXY` to the number of proxies, or every client shares one address.

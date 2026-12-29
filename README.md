@@ -100,6 +100,7 @@ Open http://localhost:3000
 - `npm run typecheck` — run the TypeScript compiler without output in every workspace
 - `npm test` — run all tests. They need `npm run services:up`
 - `npm run dev:api` — start the API
+- `npm run container:check` — build the API's production container and test it. Deploying: `docs/backend/deploy.md`
 - `npm run services:up` / `services:down` — start or stop the API's local Postgres and file store
 - `npm run prisma:generate` — generate Prisma client
 - `npm run db:migrate` — apply migrations that have not run yet
