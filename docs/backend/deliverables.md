@@ -82,7 +82,7 @@ A deliverable is done when its criteria pass and its tests are included.
 ## B11. Quality and delivery
 - [x] Unit tests for rules, end-to-end tests against real Postgres
 - [x] CI: lint, types, tests, migration check, and a check that the generated client is current
-- [ ] Dockerfile, deploy guide, migration step before release, error tracking, database backups
+- [x] Dockerfile, [deploy guide](deploy.md), migration step before release, error tracking, and tested steps for database backups. Turning backups on is done at the database host
 
 **Done when:** CI passes on a clean clone and the API can be deployed by following the guide.
 
