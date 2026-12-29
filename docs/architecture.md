@@ -44,7 +44,8 @@ Mobile should be a separate Expo app. It can share the API client and types, not
 | Files | Private S3-compatible bucket, short-lived signed URLs | IDs are sensitive and do not belong in the database |
 | Money | Integer whole naira | Matches existing data. Provider adapters convert to kobo |
 | Dates | UTC ISO 8601 in the API | Clients convert to local time |
-| Hosting | Web on Vercel, API as a container on a long-running host | The scheduled job needs a process that stays up |
+| Hosting | Web on Vercel, API as a container on Render. See [deploy.md](backend/deploy.md) | The scheduled jobs need a process that stays up |
+| Errors | Every `error` log entry goes to Sentry when `SENTRY_DSN` is set, without request data | A service only has to log an error. Sentry's own data collection is off |
 
 ## Authentication
 
@@ -80,7 +81,7 @@ abstract class PaymentProvider {
 }
 ```
 
-Every movement is written to an append-only ledger. The simulated provider succeeds immediately. `SIMULATED_PAYMENT_FAILURES` makes the operations it names fail.
+Every movement is written to an append-only ledger. The simulated provider succeeds immediately. `SIMULATED_PAYMENT_FAILURES` makes the operations it names fail. In production the API refuses that setting, and starts with the simulated provider only when `ALLOW_SIMULATED_PAYMENTS=true`.
 
 **Order of work:** each payment is one database transaction in `PaymentsService`.
 1. Change the booking with a conditional update. This locks the row, so a competing request never reaches the provider.

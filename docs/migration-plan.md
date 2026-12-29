@@ -41,7 +41,7 @@ Deliverables: [backend](backend/deliverables.md) (B), [frontend](frontend/delive
 **Exit:** `apps/web` has no database access.
 
 ## Phase 5: Hardening (B11, F9)
-Tests are written with each deliverable. This phase completes coverage, CI, containers and the deploy guide.
+Tests are written with each deliverable. This phase completes coverage, CI, containers and the [deploy guide](backend/deploy.md).
 
 ## Rollback
 - Schema changes add first and remove later, so the previous release can still run. The exception is the first migration in phase 1: it turns two text columns into enums, which the release before it cannot read.
