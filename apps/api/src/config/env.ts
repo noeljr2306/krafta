@@ -79,6 +79,12 @@ export class Env extends StorageEnv {
   @Max(10)
   TRUST_PROXY: number = 0;
 
+  /** Shared only with the web server to authenticate forwarded Vercel client addresses. */
+  @IsOptional()
+  @IsString()
+  @MinLength(32, { message: "WEB_IP_SIGNING_SECRET must be at least 32 characters" })
+  WEB_IP_SIGNING_SECRET?: string;
+
   /** Operations that the simulated payment provider refuses, separated by commas, to try out failures. */
   @Transform(({ value }) => String(value).split(",").map((item) => item.trim()).filter(Boolean))
   @IsIn(PAYMENT_OPERATIONS, { each: true })
@@ -130,7 +136,7 @@ export class Env extends StorageEnv {
 
 const STORAGE_KEYS = ["S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"];
 const KEYS = [
-  ...["NODE_ENV", "PORT", "LOG_LEVEL", "DATABASE_URL", "JWT_SECRET", "TRUST_PROXY", "SIMULATED_PAYMENT_FAILURES"],
+  ...["NODE_ENV", "PORT", "LOG_LEVEL", "DATABASE_URL", "JWT_SECRET", "TRUST_PROXY", "WEB_IP_SIGNING_SECRET", "SIMULATED_PAYMENT_FAILURES"],
   ...["AUTO_RELEASE_ENABLED", "ID_RETENTION_ENABLED", "RESEND_API_KEY", "EMAIL_FROM"],
   ...["ALLOW_SIMULATED_PAYMENTS", "API_DOCS_ENABLED", "SENTRY_DSN", "SENTRY_ENVIRONMENT"],
   ...STORAGE_KEYS,
@@ -159,6 +165,7 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
     if (!EMAIL_FROM) problems.push("EMAIL_FROM is required");
   }
   if (NODE_ENV === "production") {
+    if (!env.WEB_IP_SIGNING_SECRET) problems.push("WEB_IP_SIGNING_SECRET is required");
     // The simulated provider is the only one so far. Remove this check when a real one is added.
     if (!env.ALLOW_SIMULATED_PAYMENTS) {
       problems.push("ALLOW_SIMULATED_PAYMENTS must be true in production, because no real payment provider exists yet");

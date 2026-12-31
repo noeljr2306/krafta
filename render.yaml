@@ -30,6 +30,8 @@ services:
         generateValue: true
       - key: TRUST_PROXY
         value: "1"
+      - key: WEB_IP_SIGNING_SECRET
+        sync: false
       - key: S3_ENDPOINT
         sync: false
       - key: S3_REGION

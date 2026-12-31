@@ -2,8 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getSession } from "@/lib/api/session";
 
 export interface ReviewResult {
   success: boolean;
@@ -19,7 +18,7 @@ export async function submitReview(
   comment: string
 ): Promise<ReviewResult> {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
     if (!session?.user) {
       return { success: false, error: "Unauthorized" };
     }

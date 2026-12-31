@@ -41,3 +41,9 @@ export const CurrentUser = createParamDecorator(
 export const RequestHeader = createParamDecorator((name: string, context: ExecutionContext) =>
   context.switchToHttp().getRequest<Request>().get(name),
 );
+
+/** Client address authenticated by the web tier, or the direct address for other API clients. */
+export const ClientIp = createParamDecorator((_name: unknown, context: ExecutionContext) => {
+  const request = context.switchToHttp().getRequest<Request & { verifiedClientIp?: string }>();
+  return request.verifiedClientIp ?? request.ip;
+});

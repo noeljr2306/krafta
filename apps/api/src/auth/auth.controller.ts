@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, Ip, Post } from "@nestjs/common";
+import { Body, Controller, Get, Header, HttpCode, Post } from "@nestjs/common";
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
@@ -15,7 +15,7 @@ import { ErrorResponse } from "../errors/error-response.dto.js";
 import { AccessTokenService } from "./access-token.service.js";
 import { AccountResponse, AuthResponse, LoginDto, LogoutDto, RefreshDto, SignupDto, TokensResponse } from "./auth.dto.js";
 import { AuthService } from "./auth.service.js";
-import { CurrentUser, type CurrentUserData, Public, RequestHeader, RequireActive } from "./decorators.js";
+import { ClientIp, CurrentUser, type CurrentUserData, Public, RequestHeader, RequireActive } from "./decorators.js";
 import { RateLimiter } from "./rate-limiter.js";
 import { SessionsService } from "./sessions.service.js";
 
@@ -38,7 +38,7 @@ export class AuthController {
   @ApiErrors("VALIDATION_FAILED", "EMAIL_TAKEN", "RATE_LIMITED")
   async signup(
     @Body() body: SignupDto,
-    @Ip() ip: string,
+    @ClientIp() ip: string,
     @RequestHeader("user-agent") device?: string,
   ): Promise<AuthResponse> {
     this.limiter.hitIp("signupIp", ip);
@@ -54,7 +54,7 @@ export class AuthController {
   @ApiErrors("VALIDATION_FAILED", "INVALID_CREDENTIALS", "ACCOUNT_DEACTIVATED", "RATE_LIMITED")
   async login(
     @Body() body: LoginDto,
-    @Ip() ip: string,
+    @ClientIp() ip: string,
     @RequestHeader("user-agent") device?: string,
   ): Promise<AuthResponse> {
     this.limiter.hitIp("loginIp", ip);
@@ -68,7 +68,7 @@ export class AuthController {
   @ApiOperation({ summary: "Exchange a refresh token for a new pair of tokens" })
   @ApiOkResponse({ type: TokensResponse })
   @ApiErrors("VALIDATION_FAILED", "UNAUTHENTICATED", "SESSION_REVOKED", "ACCOUNT_DEACTIVATED", "RATE_LIMITED")
-  async refresh(@Body() body: RefreshDto, @Ip() ip: string): Promise<TokensResponse> {
+  async refresh(@Body() body: RefreshDto, @ClientIp() ip: string): Promise<TokensResponse> {
     this.limiter.hitIp("refreshIp", ip);
     return this.sessions.refresh(body.refreshToken);
   }

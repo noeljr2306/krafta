@@ -67,6 +67,7 @@ The API issues the tokens. This replaces next-auth.
 2. Server components read the cookie and call the API.
 3. Client components call `/api/proxy/*` in Next.js, which attaches the token. The handler checks `Origin` on writes and forwards only to the API.
 4. `proxy.ts` refreshes an expiring token before the page renders, because server components cannot set cookies.
+5. On Vercel, the web tier signs the platform-provided `X-Forwarded-For` client address with `WEB_IP_SIGNING_SECRET`. The API accepts that address for auth rate limits only when the signature and timestamp validate. Set the same randomly generated secret (at least 32 characters) in Vercel and Render; never trust an unsigned client IP header.
 
 Route protection in the web app is for user experience only. The API enforces access.
 

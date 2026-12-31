@@ -47,6 +47,8 @@ npm install
 
 2. Create `apps/web/.env` (a `.env` in the repository root is not read):
 
+- `API_URL`: API origin, e.g. `http://localhost:4000`
+- `WEB_IP_SIGNING_SECRET`: same random value (at least 32 characters) as `WEB_IP_SIGNING_SECRET` in `apps/api/.env`
 - `krafta_DATABASE_URL`: PostgreSQL connection string
 - `NEXTAUTH_SECRET`: a long random string
 - `NEXTAUTH_URL`: e.g. `http://localhost:3000`

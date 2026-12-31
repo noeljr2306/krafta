@@ -6,6 +6,7 @@ import { ApiExceptionFilter, unknownPath } from "./errors/exception.filter.js";
 import { createValidationPipe } from "./errors/validation.pipe.js";
 import { assignRequestId } from "./logging/request-id.js";
 import { setupOpenApi } from "./openapi.js";
+import { signedClientIpMiddleware } from "./auth/signed-client-ip.js";
 
 /** Configures and initialises the app. Shared by the server, the tests and the OpenAPI export. */
 export async function setupApp(app: NestExpressApplication): Promise<void> {
@@ -14,6 +15,7 @@ export async function setupApp(app: NestExpressApplication): Promise<void> {
   const env = app.get(Env);
   app.set("trust proxy", env.TRUST_PROXY);
   app.use(assignRequestId);
+  app.use(signedClientIpMiddleware(env.WEB_IP_SIGNING_SECRET));
   app.setGlobalPrefix("v1");
   app.useGlobalPipes(createValidationPipe());
   app.useGlobalFilters(new ApiExceptionFilter());

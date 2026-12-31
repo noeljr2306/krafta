@@ -3,6 +3,7 @@ import { Poppins } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers/session-provider";
 import { Nav } from "@/components/layout/nav";
+import { getSession } from "@/lib/api/session";
 
 const poppins = Poppins({
   variable: "--font-poppins",
@@ -16,11 +17,12 @@ export const metadata: Metadata = {
     "KRAFTA connects homeowners and businesses with verified local technicians for reliable repairs and maintenance.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const session = await getSession();
   return (
     <html lang="en">
       <body
@@ -28,7 +30,7 @@ export default function RootLayout({
         className={`${poppins.variable} antialiased`}
       >
         <Providers>
-          <Nav />
+          <Nav user={session?.user ?? null} />
           {children}
         </Providers>
       </body>

@@ -3,9 +3,9 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRef, useState } from "react";
-import { signOut, useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
+import type { AccountResponse } from "@krafta/api-client";
 
 type NavLink = { href: string; label: string; exact?: boolean };
 
@@ -31,8 +31,7 @@ const solidBtn =
 const ghostBtn =
   "inline-flex min-h-11 items-center justify-center rounded-[2px] border-2 border-ink px-5 text-[0.95rem] font-bold text-ink transition-colors hover:bg-white";
 
-export function Nav() {
-  const { data: session, status } = useSession();
+export function Nav({ user }: { user: AccountResponse | null }) {
   const pathname = usePathname();
   const here = pathname ?? "/";
 
@@ -44,13 +43,7 @@ export function Nav() {
   const toggle = () => setOpenFor(open ? null : here);
   const menuButton = useRef<HTMLButtonElement>(null);
 
-  const loading = status === "loading";
-  const user = session?.user;
-  const links = loading
-    ? []
-    : user
-      ? (ROLE_LINKS[user.role] ?? [])
-      : PUBLIC_LINKS;
+  const links = user ? (ROLE_LINKS[user.role] ?? []) : PUBLIC_LINKS;
 
   const firstName = user?.name?.split(" ")[0] ?? "Account";
   const roleLabel = user
@@ -104,21 +97,15 @@ export function Nav() {
         </ul>
 
         <div className="hidden items-center gap-3 md:flex">
-          {loading ? (
-            <span aria-hidden="true" className="block h-11 w-44" />
-          ) : user ? (
+          {user ? (
             <>
               <div className="text-right leading-tight">
                 <p className="text-sm font-bold">{firstName}</p>
                 <p className="text-xs text-ink-muted">{roleLabel}</p>
               </div>
-              <button
-                type="button"
-                className={ghostBtn}
-                onClick={() => signOut({ callbackUrl: "/" })}
-              >
-                Sign out
-              </button>
+              <form action="/api/auth/logout" method="post">
+                <button type="submit" className={ghostBtn}>Sign out</button>
+              </form>
             </>
           ) : (
             <>
@@ -173,13 +160,9 @@ export function Nav() {
             </ul>
             <div className="flex flex-col gap-3 py-5">
               {user ? (
-                <button
-                  type="button"
-                  className={ghostBtn}
-                  onClick={() => signOut({ callbackUrl: "/" })}
-                >
-                  Sign out
-                </button>
+                <form action="/api/auth/logout" method="post">
+                  <button type="submit" className={ghostBtn}>Sign out</button>
+                </form>
               ) : (
                 <>
                   <Link

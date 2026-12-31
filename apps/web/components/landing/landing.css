@@ -8,7 +8,9 @@
   --sky: #2bb3ea;
   --sky-hover: #5cc8f2;
   --on-ink-muted: #b7c4d1;
-  --nav-h: 65px;
+  --nav-h: 5.0625rem;
+  --font-body: var(--font-poppins, system-ui);
+  --font-display: var(--font-poppins, system-ui);
   --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f8f8f5' stroke-width='3.5' stroke-linecap='square'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   --check-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f2740' stroke-width='3.5' stroke-linecap='square'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
 
@@ -72,7 +74,7 @@
 
 /* The nav is sticky, so anchored sections need room above them */
 .kr-anchor {
-  scroll-margin-top: 5rem;
+  scroll-margin-top: var(--nav-h);
 }
 
 .kr-wrap {
@@ -163,25 +165,26 @@
   text-wrap: balance;
 }
 .kr-h1 {
-  /* Scales with width AND height so the hero fits short laptop screens */
-  font-size: clamp(3rem, min(8.5vw, 14svh), 7rem);
-  line-height: 0.94;
+  font-size: clamp(2.75rem, min(6vw, 10svh), 5.5rem);
+  line-height: 0.98;
 }
 .kr-h2 {
-  font-size: clamp(2.25rem, 5vw, 3.75rem);
-  line-height: 1;
+  font-size: clamp(2rem, 4.5vw, 3.5rem);
+  line-height: 1.05;
 }
 .kr-lede {
   max-width: 34rem;
-  font-size: clamp(1.05rem, 1.6svh + 0.55rem, 1.2rem);
+  font-size: clamp(1rem, 1.2svh + 0.62rem, 1.15rem);
+  line-height: 1.65;
   color: #2c4157;
 }
 
 /* Hero: text and ticket share one height and fill the first screen */
 .kr-hero {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  padding-top: clamp(1.25rem, 3.5svh, 3rem);
+  padding-top: clamp(1rem, 2.5svh, 2rem);
 }
 @media (min-width: 48rem) {
   .kr-hero {
@@ -193,21 +196,21 @@
   flex: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 2.5rem;
-  align-items: stretch;
-  padding-bottom: clamp(1rem, 3svh, 2.5rem);
+  gap: 2rem;
+  align-items: center;
+  padding-bottom: clamp(1rem, 2.5svh, 2rem);
 }
 @media (min-width: 48rem) {
   .kr-hero-grid {
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-    gap: clamp(2rem, 5vw, 4.5rem);
+    gap: clamp(2rem, 4vw, 4rem);
   }
 }
 .kr-hero-copy {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 1.75rem;
+  justify-content: center;
+  gap: clamp(1.5rem, 3.5vh, 2.75rem);
 }
 .kr-hero-ticket {
   display: flex;
@@ -238,7 +241,7 @@
 
 /* Sections */
 .kr-section {
-  padding-block: clamp(3rem, 8vw, 6.5rem);
+  padding-block: clamp(3rem, 7vw, 5.5rem);
 }
 .kr-split {
   display: grid;
@@ -640,7 +643,7 @@
     padding-top: 1rem;
   }
   .kr-hero-copy {
-    gap: 1.25rem;
+    gap: 1rem;
   }
   .wo-head,
   .wo-body {
@@ -691,5 +694,26 @@
   .kr *::after {
     transition-duration: 0.01ms !important;
     animation: none !important;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .kr-section .kr-split,
+  .kr-trades .kr-slip,
+  .kr-pros-grid > * {
+    animation: kr-reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 35%;
+  }
+
+  @keyframes kr-reveal {
+    from {
+      opacity: 0;
+      transform: translateY(1.5rem);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 }

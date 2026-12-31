@@ -2,8 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { getSession } from "@/lib/api/session";
 
 export interface BookingActionResult {
   success: boolean;
@@ -17,7 +16,7 @@ export async function createBooking(
   scheduledFor?: Date
 ): Promise<BookingActionResult> {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
     if (!session?.user) return { success: false, error: "Unauthorized" };
     const userId = (session.user as any).id as string;
 
@@ -50,7 +49,7 @@ export async function acceptBooking(
   scheduledFor?: Date
 ): Promise<BookingActionResult> {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
     if (!session?.user) return { success: false, error: "Unauthorized" };
     const userId = (session.user as any).id as string;
 
@@ -86,7 +85,7 @@ export async function acceptBooking(
 
 export async function rejectBooking(bookingId: string): Promise<BookingActionResult> {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
     if (!session?.user) return { success: false, error: "Unauthorized" };
     const userId = (session.user as any).id as string;
 
@@ -121,7 +120,7 @@ export async function rejectBooking(bookingId: string): Promise<BookingActionRes
  */
 export async function payWithEscrow(bookingId: string): Promise<BookingActionResult> {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
     if (!session?.user) return { success: false, error: "Unauthorized" };
     const userId = (session.user as any).id as string;
 
@@ -163,7 +162,7 @@ export async function payWithEscrow(bookingId: string): Promise<BookingActionRes
  */
 export async function payWithCash(bookingId: string): Promise<BookingActionResult> {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
     if (!session?.user) return { success: false, error: "Unauthorized" };
     const userId = (session.user as any).id as string;
 
@@ -199,7 +198,7 @@ export async function payWithCash(bookingId: string): Promise<BookingActionResul
  */
 export async function confirmCashReceived(bookingId: string): Promise<BookingActionResult> {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
     if (!session?.user) return { success: false, error: "Unauthorized" };
     const userId = (session.user as any).id as string;
 
@@ -241,7 +240,7 @@ export async function confirmCashReceived(bookingId: string): Promise<BookingAct
  */
 export async function confirmCashPaid(bookingId: string): Promise<BookingActionResult> {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
     if (!session?.user) return { success: false, error: "Unauthorized" };
     const userId = (session.user as any).id as string;
 
@@ -280,7 +279,7 @@ export async function confirmCashPaid(bookingId: string): Promise<BookingActionR
  */
 export async function releaseFunds(bookingId: string): Promise<BookingActionResult> {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
     if (!session?.user) return { success: false, error: "Unauthorized" };
     const userId = (session.user as any).id as string;
 
@@ -319,7 +318,7 @@ export async function raiseDispute(
   reason: string
 ): Promise<BookingActionResult> {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getSession();
     if (!session?.user) return { success: false, error: "Unauthorized" };
     const userId = (session.user as any).id as string;
 

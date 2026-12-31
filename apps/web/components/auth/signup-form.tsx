@@ -1,365 +1,186 @@
 "use client";
 
-import { useState, useRef, FormEvent, Suspense } from "react";
-import { signup } from "@/app/actions/auth";
-import { Role } from "@prisma/client";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  Loader2,
-  User,
-  Mail,
-  Lock,
-  ShieldCheck,
-  Briefcase,
-  Upload,
-  Camera,
-  CheckCircle2,
-} from "lucide-react";
+import { Loader2 } from "lucide-react";
+
+type Role = "CUSTOMER" | "PROFESSIONAL";
 
 export function AuthSignupForm() {
-  return (
-    <Suspense
-      fallback={
-        <div className="text-slate-500 text-center py-10">Loading Form...</div>
-      }
-    >
-      <SignupFormContent />
-    </Suspense>
-  );
-}
-
-function getRoleFromParams(searchParams: ReturnType<typeof useSearchParams>) {
-  const roleParam = searchParams.get("role") || searchParams.get("as");
-  if (!roleParam) return Role.CUSTOMER;
-  const normalized = roleParam.toUpperCase();
-  if (normalized === "PROFESSIONAL" || normalized === "TECHNICIAN") {
-    return Role.PROFESSIONAL;
-  }
-  return Role.CUSTOMER;
-}
-
-function SignupFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const initialRole = getRoleFromParams(searchParams);
-  const [role, setRole] = useState<Role>(initialRole);
-
-  // Professional fields
-  const [idFile, setIdFile] = useState<File | null>(null);
-  const [idPreview, setIdPreview] = useState<string | null>(null);
-  const [livenessState, setLivenessState] = useState<
-    "idle" | "capturing" | "done"
-  >("idle");
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
+  const [role, setRole] = useState<Role>(
+    searchParams.get("role")?.toUpperCase() === "PROFESSIONAL"
+      ? "PROFESSIONAL"
+      : "CUSTOMER",
+  );
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  function handleIdUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setIdFile(file);
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setIdPreview(reader.result as string);
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function handleLivenessCheck() {
-    setLivenessState("capturing");
-    // Simulate liveness check — 2 second delay then mark done
-    setTimeout(() => {
-      setLivenessState("done");
-    }, 2000);
-  }
-
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     setError(null);
-
-    if (password !== confirmPassword) {
-      setError("Passwords do not match");
-      return;
-    }
-
-    if (role === Role.PROFESSIONAL) {
-      if (!idFile || !idPreview) {
-        setError("Please upload your government ID");
-        return;
-      }
-      if (livenessState !== "done") {
-        setError("Please complete the liveness check");
-        return;
-      }
-    }
-
     setLoading(true);
 
-    const result = await signup(
-      email,
-      password,
-      name,
-      role,
-      role === Role.PROFESSIONAL ? (idPreview ?? undefined) : undefined,    
-    );
+    try {
+      const response = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name, email, password, role }),
+      });
+      const result: unknown = await response.json();
+      if (!response.ok) {
+        setError(readError(result));
+        return;
+      }
 
-    if (result.success) {
-      router.push("/auth/login?registered=true");
-    } else {
-      setError(result.error || "Failed to create account");
+      router.replace(role === "PROFESSIONAL" ? "/professional" : "/customer");
+      router.refresh();
+    } catch {
+      setError("Could not reach the service. Check your connection and try again.");
+    } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="w-full max-w-lg mx-auto p-8 bg-white rounded-[2.5rem] shadow-xl shadow-slate-200/60 border border-slate-100">
+    <div className="w-full max-w-lg border border-ink bg-paper p-6 text-ink shadow-[8px_8px_0_#0f2740] sm:p-9">
       <form onSubmit={onSubmit} className="space-y-6">
-        <div className="space-y-2 text-center">
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-            Create Account
-          </h1>
-          <p className="text-sm text-slate-500">
-            Join <span className="text-sky-500 font-semibold">KRAFTA</span> and
-            get tasks done today.
+        <header className="space-y-2">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-ink-muted">
+            Krafta account
           </p>
-        </div>
+          <h1 className="font-display text-3xl font-bold leading-tight">
+            Create an account
+          </h1>
+          <p className="text-sm leading-6 text-ink-muted">
+            Choose your account type. Professionals can complete their profile
+            and submit verification after signing up.
+          </p>
+        </header>
 
-        {/* Role Selection */}
-        <div className="grid grid-cols-2 gap-4">
-          <button
-            type="button"
-            onClick={() => setRole(Role.CUSTOMER)}
-            className={`flex flex-col items-center gap-2 p-4 rounded-2xl border-2 transition-all ${
-              role === Role.CUSTOMER
-                ? "border-sky-500 bg-sky-50 text-sky-600"
-                : "border-slate-100 bg-slate-50/50 text-slate-500 hover:border-slate-200"
-            }`}
-          >
-            <ShieldCheck
-              className={`h-6 w-6 ${role === Role.CUSTOMER ? "text-sky-500" : "text-slate-400"}`}
-            />
-            <span className="text-xs font-bold uppercase tracking-wider">
-              I&apos;m a Customer
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setRole(Role.PROFESSIONAL)}
-            className={`flex flex-col items-center gap-2 p-4 rounded-2xl border-2 transition-all ${
-              role === Role.PROFESSIONAL
-                ? "border-sky-500 bg-sky-50 text-sky-600"
-                : "border-slate-100 bg-slate-50/50 text-slate-500 hover:border-slate-200"
-            }`}
-          >
-            <Briefcase
-              className={`h-6 w-6 ${role === Role.PROFESSIONAL ? "text-sky-500" : "text-slate-400"}`}
-            />
-            <span className="text-xs font-bold uppercase tracking-wider">
-              I&apos;m a Pro
-            </span>
-          </button>
-        </div>
+        <fieldset className="grid grid-cols-2 gap-3">
+          <legend className="sr-only">Account type</legend>
+          {(["CUSTOMER", "PROFESSIONAL"] as const).map((value) => (
+            <label
+              key={value}
+              className={`flex min-h-12 cursor-pointer items-center justify-center border px-3 text-center text-sm font-semibold transition-colors ${
+                role === value
+                  ? "border-ink bg-ink text-paper"
+                  : "border-ink/25 bg-white text-ink hover:bg-sky-50"
+              }`}
+            >
+              <input
+                type="radio"
+                name="role"
+                value={value}
+                checked={role === value}
+                onChange={() => setRole(value)}
+                className="sr-only"
+              />
+              {value === "CUSTOMER" ? "I need a service" : "I offer services"}
+            </label>
+          ))}
+        </fieldset>
 
         <div className="space-y-4">
-          {/* Full Name */}
-          <div className="space-y-1.5">
-            <label className="text-sm font-semibold text-slate-700 ml-1">
-              Full Name
-            </label>
-            <div className="relative">
-              <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <input
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-4 py-3 text-sm outline-none transition-all focus:border-sky-500 focus:bg-white focus:ring-4 focus:ring-sky-500/10"
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="John Doe"
-              />
-            </div>
-          </div>
-
-          {/* Email */}
-          <div className="space-y-1.5">
-            <label className="text-sm font-semibold text-slate-700 ml-1">
-              Email
-            </label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <input
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-4 py-3 text-sm outline-none transition-all focus:border-sky-500 focus:bg-white focus:ring-4 focus:ring-sky-500/10"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-              />
-            </div>
-          </div>
-
-          {/* Passwords */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label className="text-sm font-semibold text-slate-700 ml-1">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <input
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-4 py-3 text-sm outline-none transition-all focus:border-sky-500 focus:bg-white focus:ring-4 focus:ring-sky-500/10"
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  minLength={6}
-                />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-sm font-semibold text-slate-700 ml-1">
-                Confirm
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <input
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-4 py-3 text-sm outline-none transition-all focus:border-sky-500 focus:bg-white focus:ring-4 focus:ring-sky-500/10"
-                  type="password"
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="••••••••"
-                  minLength={6}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Professional-only fields */}
-          {role === Role.PROFESSIONAL && (
-            <div className="space-y-4 rounded-2xl border border-sky-100 bg-sky-50/40 p-4">
-              <p className="text-xs font-black uppercase tracking-widest text-sky-600">
-                Professional Verification
-              </p>
-
-              {/* ID Upload */}
-              <div className="space-y-1.5">
-                <label className="text-sm font-semibold text-slate-700">
-                  Government ID Upload
-                </label>
-                <div
-                  onClick={() => fileInputRef.current?.click()}
-                  className={`cursor-pointer rounded-xl border-2 border-dashed p-4 text-center transition-all ${
-                    idPreview
-                      ? "border-emerald-400 bg-emerald-50"
-                      : "border-slate-200 bg-slate-50/50 hover:border-sky-400 hover:bg-sky-50/50"
-                  }`}
-                >
-                  {idPreview ? (
-                    <div className="space-y-2">
-                      <img
-                        src={idPreview}
-                        alt="ID Preview"
-                        className="mx-auto h-24 w-auto rounded-lg object-cover shadow-sm"
-                      />
-                      <p className="text-xs font-semibold text-emerald-600">
-                        ✓ ID uploaded — click to change
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <Upload className="mx-auto h-6 w-6 text-slate-400" />
-                      <p className="text-xs font-semibold text-slate-500">
-                        Click to upload your ID
-                      </p>
-                      <p className="text-[10px] text-slate-400">
-                        Driver&apos;s License, NIN, or Passport
-                      </p>
-                    </div>
-                  )}
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={handleIdUpload}
-                  />
-                </div>
-              </div>
-
-              {/* Liveness Check */}
-              <div className="space-y-1.5">
-                <label className="text-sm font-semibold text-slate-700">
-                  Liveness Check
-                </label>
-                {livenessState === "idle" && (
-                  <button
-                    type="button"
-                    onClick={handleLivenessCheck}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 shadow-sm transition-all hover:border-sky-400 hover:bg-sky-50 hover:text-sky-600"
-                  >
-                    <Camera className="h-4 w-4" />
-                    Start Liveness Capture
-                  </button>
-                )}
-                {livenessState === "capturing" && (
-                  <div className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3">
-                    <Loader2 className="h-4 w-4 animate-spin text-amber-500" />
-                    <span className="text-sm font-bold text-amber-600">
-                      Verifying your face...
-                    </span>
-                  </div>
-                )}
-                {livenessState === "done" && (
-                  <div className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                    <span className="text-sm font-bold text-emerald-600">
-                      Liveness check passed ✓
-                    </span>
-                  </div>
-                )}
-                <p className="text-[10px] text-slate-400">
-                  Hold your ID next to your face and look at the camera
-                </p>
-              </div>
-            </div>
-          )}
+          <FormField
+            label="Full name"
+            autoComplete="name"
+            value={name}
+            onChange={setName}
+          />
+          <FormField
+            label="Email address"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={setEmail}
+          />
+          <FormField
+            label="Password"
+            type="password"
+            autoComplete="new-password"
+            minLength={8}
+            value={password}
+            onChange={setPassword}
+          />
         </div>
 
         {error && (
-          <div className="p-3 rounded-lg bg-rose-50 border border-rose-100 text-xs font-medium text-rose-600 animate-in fade-in slide-in-from-top-1">
+          <p
+            className="border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800"
+            role="alert"
+          >
             {error}
-          </div>
+          </p>
         )}
 
         <button
           type="submit"
           disabled={loading}
-          className="flex w-full items-center justify-center rounded-xl bg-sky-500 px-4 py-4 text-sm font-bold text-white shadow-lg shadow-sky-500/30 transition-all hover:bg-sky-400 hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+          className="flex min-h-12 w-full items-center justify-center border-2 border-ink bg-ink px-5 font-bold text-paper transition-colors hover:bg-[#1d3f63] disabled:cursor-wait disabled:opacity-60"
         >
-          {loading ? (
-            <Loader2 className="h-5 w-5 animate-spin" />
-          ) : (
-            "Create Your Free Account"
-          )}
+          {loading ? <Loader2 className="size-5 animate-spin" /> : "Create account"}
         </button>
 
-        <p className="text-center text-sm text-slate-500">
-          Already have an account?{" "}
-          <Link
-            href="/auth/login"
-            className="font-bold text-sky-600 hover:text-sky-500"
-          >
-            Sign in
+        <p className="text-center text-sm text-ink-muted">
+          Already registered?{" "}
+          <Link className="font-semibold text-ink underline underline-offset-4" href="/auth/login">
+            Log in
           </Link>
         </p>
       </form>
     </div>
   );
+}
+
+function FormField({
+  label,
+  value,
+  onChange,
+  ...props
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: string;
+  autoComplete?: string;
+  minLength?: number;
+}) {
+  const id = `signup-${label.toLowerCase().replaceAll(" ", "-")}`;
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="text-sm font-semibold">
+        {label}
+      </label>
+      <input
+        {...props}
+        id={id}
+        required
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="min-h-12 w-full border border-ink/30 bg-white px-3 text-base outline-none transition focus:border-ink focus:ring-2 focus:ring-sky-400"
+      />
+    </div>
+  );
+}
+
+function readError(value: unknown): string {
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "error" in value &&
+    typeof value.error === "object" &&
+    value.error !== null &&
+    "message" in value.error &&
+    typeof value.error.message === "string"
+  ) {
+    return value.error.message;
+  }
+  return "Could not create your account. Check your details and try again.";
 }

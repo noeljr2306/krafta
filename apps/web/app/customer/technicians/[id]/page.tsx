@@ -1,4 +1,3 @@
-import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
@@ -9,7 +8,7 @@ import {
   Award,
   Clock,
 } from "lucide-react";
-import { authOptions } from "@/lib/auth";
+import { getSession } from "@/lib/api/session";
 import { prisma } from "@/lib/prisma";
 import { BookingForm } from "@/components/booking/booking-form";
 
@@ -18,7 +17,7 @@ export default async function TechnicianProfilePage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const session = await getServerSession(authOptions);
+  const session = await getSession();
   if (!session?.user) {
     redirect("/auth/login");
   }

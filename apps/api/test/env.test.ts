@@ -10,6 +10,7 @@ import { InvalidEnvError, parseEnv } from "../src/config/env.js";
 
 const DATABASE_URL = "postgresql://user:hunter2@localhost/db";
 const JWT_SECRET = "hunter2-hunter2-hunter2-hunter2-hunter2";
+const WEB_IP_SIGNING_SECRET = "shared-web-ip-signing-secret-for-tests";
 const STORAGE = {
   S3_ENDPOINT: "https://files.example.com",
   S3_BUCKET: "ids",
@@ -17,7 +18,8 @@ const STORAGE = {
   S3_SECRET_ACCESS_KEY: "hunter2-storage",
 };
 const EMAIL = { RESEND_API_KEY: "re_hunter2", EMAIL_FROM: "Krafta <no-reply@example.com>" };
-const REQUIRED = { DATABASE_URL, JWT_SECRET, ...STORAGE, ...EMAIL, ALLOW_SIMULATED_PAYMENTS: "true" };
+const REQUIRED = { DATABASE_URL, JWT_SECRET, WEB_IP_SIGNING_SECRET, ...STORAGE, ...EMAIL, ALLOW_SIMULATED_PAYMENTS: "true" };
+const STARTUP_ENV = { JWT_SECRET, WEB_IP_SIGNING_SECRET, ...STORAGE, ...EMAIL, ALLOW_SIMULATED_PAYMENTS: "true" };
 
 describe("parseEnv", () => {
   it("applies defaults and converts the port", () => {
@@ -28,6 +30,7 @@ describe("parseEnv", () => {
       DATABASE_URL,
       JWT_SECRET,
       TRUST_PROXY: 0,
+      WEB_IP_SIGNING_SECRET,
       ...STORAGE,
       S3_REGION: "us-east-1",
       SIMULATED_PAYMENT_FAILURES: [],
@@ -70,6 +73,16 @@ describe("parseEnv", () => {
     const expected = { message: "Invalid environment variables:\n  - DATABASE_URL is required" };
     assert.throws(() => parseEnv({ ...REQUIRED, DATABASE_URL: undefined }), expected);
     assert.throws(() => parseEnv({ ...REQUIRED, DATABASE_URL: "" }), expected);
+  });
+
+  it("requires a shared client IP signing key in production", () => {
+    const withoutIpSecret = { ...REQUIRED, WEB_IP_SIGNING_SECRET: "" };
+    assert.throws(() => parseEnv(withoutIpSecret), /WEB_IP_SIGNING_SECRET is required/);
+    assert.ok(parseEnv({ ...withoutIpSecret, NODE_ENV: "development" }));
+    assert.throws(
+      () => parseEnv({ ...REQUIRED, WEB_IP_SIGNING_SECRET: "short" }),
+      /WEB_IP_SIGNING_SECRET must be at least 32 characters/,
+    );
   });
 
   it("reports every invalid variable without printing values", () => {
@@ -136,17 +149,21 @@ describe("email settings", () => {
 });
 
 describe("startup", () => {
-  it("stops with a clear message when a variable is missing", () => {
+  it("stops with a clear message when configuration is invalid", () => {
     const main = fileURLToPath(new URL("../src/main.js", import.meta.url));
-    // Another working directory, so that a developer's .env is not read.
+    // Keep a developer's .env from making the child process start successfully.
     const result = spawnSync(process.execPath, [main], {
       cwd: tmpdir(),
-      env: { PATH: process.env.PATH },
+      env: {
+        ...STARTUP_ENV,
+        PATH: process.env.PATH,
+        DATABASE_URL: "invalid",
+      },
       encoding: "utf8",
       timeout: 20_000,
     });
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /DATABASE_URL is required/);
+    assert.match(result.stderr, /DATABASE_URL must be a postgresql:\/\/ URL/);
     assert.doesNotMatch(result.stderr, /\n\s+at /);
   });
 });

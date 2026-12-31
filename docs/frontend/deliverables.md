@@ -5,28 +5,29 @@ Next.js app in `apps/web`. API: [../backend/api-contract.md](../backend/api-cont
 A deliverable is done when its criteria pass and its tests are included.
 
 ## F1. Move and API client
-- [ ] Move the current app to `apps/web` with npm workspaces and update the Vercel root directory
+- [x] Move the current app to `apps/web` and use npm workspaces
+- [x] Set the Vercel project root directory to `apps/web`
 - [x] `packages/api-client`, generated from the OpenAPI JSON
-- [ ] Server and browser wrappers that attach tokens and turn API errors into typed errors
+- [x] Server and browser wrappers that attach tokens and turn API errors into typed errors
 
 **Done when:** all existing pages build and behave as before, and one command regenerates the client.
 
 ## F2. Sessions
-- [ ] Login, signup and logout route handlers with httpOnly cookies
-- [ ] Refresh and role-based redirects in `proxy.ts`
-- [ ] `/api/proxy/*` handler with `Origin` checks
-- [ ] Send the real client IP to the API, in a way it can trust. Otherwise all web users share the web server's address and its rate limits (required before cut-over)
+- [x] Login, signup and logout route handlers with httpOnly cookies
+- [x] Refresh and role-based redirects in `proxy.ts`
+- [x] `/api/proxy/*` handler with `Origin` checks
+- [x] Send the real client IP to the API, in a way it can trust. Otherwise all web users share the web server's address and its rate limits (required before cut-over)
 - [ ] Remove the environment-variable admin login (S4), after creating a real admin with `npm run admin:create`
-- [ ] Temporary `getSession()` helper for remaining server actions; remove next-auth
+- [x] Temporary `getSession()` helper for remaining server actions; remove next-auth
 
 **Done when:** sessions survive access-token expiry without a visible interruption, parallel requests do not log users out, and no token is readable from JavaScript.
 
 ## F3. Shared UI
-- [ ] shadcn/ui primitives: button, input, dialog, toast, badge, card, table, skeleton
-- [ ] Design tokens for the current sky and slate palette, plus the Poppins font fix (`globals.css` points at Geist variables that are never defined)
-- [ ] React Hook Form and Zod patterns that show API field errors
-- [ ] Loading, empty, error and not-found states
-- [ ] Shared booking status badge and naira and date formatting
+- [x] shadcn/ui primitives: button, input, dialog, toast, badge, card, table, skeleton
+- [x] Design tokens for the current sky and slate palette, plus the Poppins font fix (`globals.css` points at Geist variables that are never defined)
+- [x] React Hook Form and Zod patterns that show API field errors
+- [x] Loading, empty, error and not-found states
+- [x] Shared booking status badge and naira and date formatting
 
 **Done when:** no `alert()` or `confirm()` remains, and dashboards share the same components.
 
@@ -39,25 +40,25 @@ A deliverable is done when its criteria pass and its tests are included.
 **Done when:** both pages work signed out and are server rendered. Booking prompts for login, then returns to the same profile.
 
 ## F5. Customer area
-- [ ] Booking request form, bookings grouped by status, and a booking detail page
-- [ ] Escrow and cash payment, cash confirmation, release, cancel and dispute
-- [ ] Release countdown, shown after the work is marked done
-- [ ] Reviews
+- [x] Booking request form, bookings grouped by status, and a booking detail page
+- [x] Escrow and cash payment, cash confirmation, release, cancel and dispute
+- [x] Release countdown, shown after the work is marked done
+- [x] Reviews
 
 **Done when:** every status is visible, including `CASH_PENDING` and `DISPUTED`, and buttons come from `allowedActions`.
 
 ## F6. Professional area
-- [ ] Onboarding: profile, ID upload, submit, status and rejection reason with resubmission
-- [ ] Remove the simulated liveness check
-- [ ] Leads (accept with required price and date), schedule, work done, cash received
-- [ ] Profile editing and earnings
+- [x] Onboarding: profile, ID upload, submit, status and rejection reason with resubmission
+- [x] Remove the simulated liveness check
+- [x] Leads (accept with required price and date), schedule, work done, cash received
+- [x] Profile editing and earnings
 
 **Done when:** a new professional can go from signup to a completed job without database edits.
 
 ## F7. Admin area
-- [ ] Separate pages for overview, verification, disputes, bookings and users
-- [ ] ID viewer using signed URLs, approve, and reject with a reason
-- [ ] Resolve disputes with a note, deactivate and reactivate users
+- [x] Separate pages for overview, verification, disputes, bookings and users
+- [x] ID viewer using signed URLs, approve, and reject with a reason
+- [x] Resolve disputes with a note, deactivate and reactivate users
 
 **Done when:** every admin action goes through the API and lists are paginated.
 
