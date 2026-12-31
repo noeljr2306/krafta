@@ -20,11 +20,14 @@ const ROLE_HOME = {
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isApiProxy = pathname.startsWith("/api/proxy/");
+  const isLegacyTechnicianPage =
+    pathname === "/customer/technicians" ||
+    pathname.startsWith("/customer/technicians/");
   const requiredRole = pathname.startsWith("/admin")
     ? "ADMIN"
     : pathname.startsWith("/professional")
       ? "PROFESSIONAL"
-      : pathname.startsWith("/customer")
+      : pathname.startsWith("/customer") && !isLegacyTechnicianPage
         ? "CUSTOMER"
         : null;
 
@@ -80,6 +83,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (isApiProxy) return response;
+  if (isLegacyTechnicianPage) return response;
 
   if (!requiredRole) return response;
 

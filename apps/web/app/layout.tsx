@@ -15,6 +15,12 @@ export const metadata: Metadata = {
   title: "KRAFTA – Local services, done right",
   description:
     "KRAFTA connects homeowners and businesses with verified local technicians for reliable repairs and maintenance.",
+  openGraph: {
+    title: "KRAFTA – Local services, done right",
+    description:
+      "Find and hire approved local professionals for repairs and maintenance.",
+    type: "website",
+  },
 };
 
 export default async function RootLayout({

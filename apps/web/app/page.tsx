@@ -1,18 +1,23 @@
 import Link from "next/link";
 import Image from "next/image";
-import { essentials } from "@/constants/index";
 import { WorkOrder } from "@/components/landing/work-order";
 import "@/components/landing/landing.css";
 
-// /customer/* needs a customer login, so visitors start at signup.
-// Once F4 makes browsing public, point START_HREF at "/technicians".
-const START_HREF = "/auth/signup";
+const START_HREF = "/technicians";
 const PRO_HREF = "/auth/signup?role=professional";
 
-const SERVICES = essentials.map((e: { name: string }, i: number) => {
-  const t = e.name.toLowerCase();
-  return i === 0 ? t.charAt(0).toUpperCase() + t.slice(1) : t;
-});
+const SERVICES = [
+  ["Plumbing", "Plumbing"],
+  ["Electrical", "Electrical"],
+  ["Carpentry", "Carpentry"],
+  ["Painting", "Painting"],
+  ["Cleaning", "Cleaning"],
+  ["HVAC", "HVAC"],
+  ["Appliance repair", "Appliance Repair"],
+  ["Landscaping", "Landscaping"],
+  ["Moving", "Moving"],
+  ["General handyman", "General Handyman"],
+] as const;
 
 const CHECKS = [
   {
@@ -99,9 +104,9 @@ export default function Home() {
                 Service needed
               </h2>
               <p className="kr-trade-run">
-                {SERVICES.map((s: string, i: number) => (
-                  <span key={s}>
-                    <Link href={START_HREF}>{s}</Link>
+                {SERVICES.map(([label, category], i: number) => (
+                  <span key={category}>
+                    <Link href={`/technicians?category=${encodeURIComponent(category)}`}>{label}</Link>
                     {i < SERVICES.length - 1 ? ", " : " and "}
                   </span>
                 ))}
