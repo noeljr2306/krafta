@@ -2,32 +2,47 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { ACCESS_COOKIE } from "@/lib/api/auth-cookies";
 import { signedClientIpHeaders } from "@/lib/api/client-ip";
+import { hasSameOrigin } from "@/lib/api/auth-route";
 
 type RouteContext = { params: Promise<{ path: string[] }> };
 
 const METHODS_WITHOUT_BODY = new Set(["GET", "HEAD"]);
-const RESPONSE_HEADERS = ["content-type", "cache-control", "retry-after", "x-request-id"];
+const RESPONSE_HEADERS = [
+  "content-type",
+  "cache-control",
+  "retry-after",
+  "x-request-id",
+];
 
 async function forward(request: NextRequest, context: RouteContext) {
   const { path } = await context.params;
   if (
     path[0] !== "v1" ||
-    path.some((segment) => segment === "." || segment === ".." || segment.includes("\\"))
+    path.some(
+      (segment) =>
+        segment === "." || segment === ".." || segment.includes("\\"),
+    )
   ) {
     return NextResponse.json({ error: "Invalid API path" }, { status: 404 });
   }
 
   if (!METHODS_WITHOUT_BODY.has(request.method)) {
-    const origin = request.headers.get("origin");
-    if (!origin || origin !== request.nextUrl.origin) {
-      return NextResponse.json({ error: "Cross-origin request refused" }, { status: 403 });
+    if (!hasSameOrigin(request)) {
+      return NextResponse.json(
+        { error: "Cross-origin request refused" },
+        { status: 403 },
+      );
     }
   }
 
   const baseUrl = process.env.API_URL;
-  if (!baseUrl) throw new Error("API_URL must be configured for API proxy requests");
+  if (!baseUrl)
+    throw new Error("API_URL must be configured for API proxy requests");
 
-  const target = new URL(path.map(encodeURIComponent).join("/"), `${baseUrl.replace(/\/+$/, "")}/`);
+  const target = new URL(
+    path.map(encodeURIComponent).join("/"),
+    `${baseUrl.replace(/\/+$/, "")}/`,
+  );
   target.search = request.nextUrl.search;
 
   const headers = new Headers();
@@ -43,7 +58,9 @@ async function forward(request: NextRequest, context: RouteContext) {
   const response = await fetch(target, {
     method: request.method,
     headers,
-    body: METHODS_WITHOUT_BODY.has(request.method) ? undefined : await request.arrayBuffer(),
+    body: METHODS_WITHOUT_BODY.has(request.method)
+      ? undefined
+      : await request.arrayBuffer(),
     cache: "no-store",
     redirect: "manual",
   });

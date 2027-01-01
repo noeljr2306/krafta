@@ -61,7 +61,7 @@ in_image() {
   database=$1
   shift
   docker run --network host --add-host api.resend.com:127.0.0.1 \
-    -e DATABASE_URL="$(database_url "$database")" -e PORT="$PORT" -e JWT_SECRET="$SECRET" \
+    -e DATABASE_URL="$(database_url "$database")" -e PORT="$PORT" -e JWT_SECRET="$SECRET" -e WEB_IP_SIGNING_SECRET="$SECRET" \
     -e S3_ENDPOINT="http://localhost:$S3_PORT" -e S3_BUCKET="$BUCKET" \
     -e S3_ACCESS_KEY_ID=check -e S3_SECRET_ACCESS_KEY="$S3_SECRET" \
     -e RESEND_API_KEY=unused -e EMAIL_FROM=no-reply@example.com \

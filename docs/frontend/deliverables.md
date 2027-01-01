@@ -32,10 +32,10 @@ A deliverable is done when its criteria pass and its tests are included.
 **Done when:** no `alert()` or `confirm()` remains, and dashboards share the same components.
 
 ## F4. Public pages
-- [ ] Landing page using real categories
-- [ ] `/technicians` with search, filters and pagination, and `/technicians/[id]`
-- [ ] Redirects from `/customer/technicians/*`
-- [ ] Page metadata, sitemap and link previews
+- [x] Landing page using real categories
+- [x] `/technicians` with search, filters and pagination, and `/technicians/[id]`
+- [x] Redirects from `/customer/technicians/*`
+- [x] Page metadata, sitemap and link previews
 
 **Done when:** both pages work signed out and are server rendered. Booking prompts for login, then returns to the same profile.
 
